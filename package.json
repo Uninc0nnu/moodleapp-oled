@@ -209,7 +209,7 @@
             "cordova-clipboard": {},
             "cordova-plugin-badge": {},
             "cordova-plugin-customurlscheme": {
-                "URL_SCHEME": "moodlemobile",
+                "URL_SCHEME": "moodlemobileoled",
                 "ANDROID_SCHEME": " ",
                 "ANDROID_HOST": " ",
                 "ANDROID_PATHPREFIX": "/"

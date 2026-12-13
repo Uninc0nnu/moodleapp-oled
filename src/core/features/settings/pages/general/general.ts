@@ -16,7 +16,7 @@ import { Component, signal, Type } from '@angular/core';
 import { CoreConstants, CoreConfigSettingKey } from '@/core/constants';
 import { CoreConfig } from '@services/config';
 import { CoreLang } from '@services/lang';
-import { CoreSettingsHelper, CoreColorScheme, CoreZoomLevel } from '../../services/settings-helper';
+import { CoreSettingsHelper, CoreColorScheme, CoreZoomLevel, CORE_OLED_ACCENT_COLORS } from '../../services/settings-helper';
 import { CoreIframe } from '@static/iframe';
 import { Translate } from '@singletons';
 import { CoreSites } from '@services/sites';
@@ -55,6 +55,8 @@ export default class CoreSettingsGeneralPage {
     colorSchemes: CoreColorScheme[] = [];
     selectedScheme: CoreColorScheme = CoreColorScheme.LIGHT;
     colorSchemeDisabled = false;
+    accentColors = CORE_OLED_ACCENT_COLORS;
+    selectedAccentColor = 'orange';
     isAndroid = false;
     displayIframeHelp = false;
 
@@ -96,6 +98,7 @@ export default class CoreSettingsGeneralPage {
         }
 
         this.selectedZoomLevel = await CoreSettingsHelper.getZoomLevel();
+        this.selectedAccentColor = await CoreSettingsHelper.getAccentColor();
 
         this.zoomLevels = Object.keys(CoreConstants.CONFIG.zoomlevels).map((value: CoreZoomLevel) =>
             ({
@@ -238,6 +241,15 @@ export default class CoreSettingsGeneralPage {
 
         CoreSettingsHelper.setColorScheme(this.selectedScheme);
         CoreConfig.set(CoreConfigSettingKey.COLOR_SCHEME, this.selectedScheme);
+    }
+
+    /**
+     * Called when a new accent color is selected.
+     */
+    accentColorChanged(accentId: string): void {
+        this.selectedAccentColor = accentId;
+        CoreSettingsHelper.applyAccentColor(accentId);
+        CoreConfig.set('CoreOledAccentColor', accentId);
     }
 
     /**

@@ -108,6 +108,10 @@ export class CoreSettingsHelperProvider {
         await this.upgradeZoomLevel();
 
         this.initDomSettings();
+
+        // Init OLED custom accent color.
+        const accentColor = await this.getAccentColor();
+        this.applyAccentColor(accentColor);
     }
 
     /**
@@ -472,6 +476,51 @@ export class CoreSettingsHelperProvider {
     }
 
     /**
+     * Get saved accent color id.
+     */
+    async getAccentColor(): Promise<string> {
+        return CoreConfig.get<string>('CoreOledAccentColor', 'orange');
+    }
+
+    /**
+     * Apply and persist custom accent color.
+     */
+    applyAccentColor(accentId: string): void {
+        const preset = CORE_OLED_ACCENT_COLORS.find((c) => c.id === accentId) ?? CORE_OLED_ACCENT_COLORS[0];
+        const root = document.documentElement.style;
+
+        if (preset.id === 'orange') {
+            [
+                '--primary',
+                '--primary-shade',
+                '--primary-tint',
+                '--primary-contrast',
+                '--ion-color-primary',
+                '--ion-color-primary-rgb',
+                '--ion-color-primary-contrast',
+                '--ion-color-primary-contrast-rgb',
+                '--ion-color-primary-shade',
+                '--ion-color-primary-tint',
+                '--core-link-color',
+            ].forEach((prop) => root.removeProperty(prop));
+
+            return;
+        }
+
+        root.setProperty('--primary', preset.hex);
+        root.setProperty('--primary-shade', preset.shade);
+        root.setProperty('--primary-tint', preset.tint);
+        root.setProperty('--primary-contrast', preset.contrast);
+        root.setProperty('--ion-color-primary', preset.hex);
+        root.setProperty('--ion-color-primary-rgb', preset.rgb);
+        root.setProperty('--ion-color-primary-contrast', preset.contrast);
+        root.setProperty('--ion-color-primary-contrast-rgb', preset.contrastRgb);
+        root.setProperty('--ion-color-primary-shade', preset.shade);
+        root.setProperty('--ion-color-primary-tint', preset.tint);
+        root.setProperty('--core-link-color', preset.tint);
+    }
+
+    /**
      * Toggles dark mode based on enabled boolean.
      *
      * @param enable True to enable dark mode, false to disable.
@@ -541,6 +590,80 @@ export class CoreSettingsHelperProvider {
 }
 
 export const CoreSettingsHelper = makeSingleton(CoreSettingsHelperProvider);
+
+export type CoreOledAccentColor = {
+    id: string;
+    name: string;
+    hex: string;
+    rgb: string;
+    shade: string;
+    tint: string;
+    contrast: string;
+    contrastRgb: string;
+};
+
+export const CORE_OLED_ACCENT_COLORS: CoreOledAccentColor[] = [
+    {
+        id: 'orange',
+        name: 'Orange Moodle',
+        hex: '#f98012',
+        rgb: '249, 128, 18',
+        shade: '#db7110',
+        tint: '#fa8d2a',
+        contrast: '#000000',
+        contrastRgb: '0, 0, 0',
+    },
+    {
+        id: 'sorbonne',
+        name: 'Bleu Sorbonne',
+        hex: '#3b82f6',
+        rgb: '59, 130, 246',
+        shade: '#2563eb',
+        tint: '#60a5fa',
+        contrast: '#ffffff',
+        contrastRgb: '255, 255, 255',
+    },
+    {
+        id: 'cyan',
+        name: 'Cyan',
+        hex: '#06b6d4',
+        rgb: '6, 182, 212',
+        shade: '#0891b2',
+        tint: '#22d3ee',
+        contrast: '#000000',
+        contrastRgb: '0, 0, 0',
+    },
+    {
+        id: 'violet',
+        name: 'Violet',
+        hex: '#a855f7',
+        rgb: '168, 85, 247',
+        shade: '#9333ea',
+        tint: '#c084fc',
+        contrast: '#ffffff',
+        contrastRgb: '255, 255, 255',
+    },
+    {
+        id: 'emerald',
+        name: 'Vert Émeraude',
+        hex: '#10b981',
+        rgb: '16, 185, 129',
+        shade: '#059669',
+        tint: '#34d399',
+        contrast: '#000000',
+        contrastRgb: '0, 0, 0',
+    },
+    {
+        id: 'rose',
+        name: 'Rose',
+        hex: '#f43f5e',
+        rgb: '244, 63, 94',
+        shade: '#e11d48',
+        tint: '#fb7185',
+        contrast: '#ffffff',
+        contrastRgb: '255, 255, 255',
+    },
+];
 
 /**
  * Data to display extra links to new pages in the developer settings page.

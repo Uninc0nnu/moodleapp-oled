@@ -61,6 +61,22 @@
                 </ion-item>
             }
         }
+        <ion-item class="ion-text-wrap" lines="full">
+            <ion-label>
+                <p class="item-heading ion-text-wrap">Couleur d'accent (OLED)</p>
+                <div style="display: flex; flex-wrap: wrap; gap: 12px; margin-top: 10px; margin-bottom: 4px;">
+                    @for (accent of accentColors; track accent.id) {
+                        <button type="button" (click)="accentColorChanged(accent.id)" [attr.aria-label]="accent.name"
+                            [title]="accent.name"
+                            [style.background]="accent.hex"
+                            [style.outline]="selectedAccentColor === accent.id ? '3px solid var(--ion-text-color)' : 'none'"
+                            [style.outline-offset]="'2px'"
+                            style="width: 32px; height: 32px; border-radius: 50%; border: 1px solid rgba(255,255,255,0.25); cursor: pointer;">
+                        </button>
+                    }
+                </div>
+            </ion-label>
+        </ion-item>
         <core-dynamic-component [component]="editorSettingsComponentClass" />
         @if (displayIframeHelp) {
             <ion-item lines="none">

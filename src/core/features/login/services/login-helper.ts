@@ -418,8 +418,9 @@ export class CoreLoginHelperProvider {
      * @param code Code to check.
      * @returns True if embedded browser, false otherwise.
      */
-    isSSOEmbeddedBrowser(code: TypeOfLogin): boolean {
-        return code === TypeOfLogin.EMBEDDED;
+    isSSOEmbeddedBrowser(_code: TypeOfLogin): boolean {
+        // Always use external browser so SSO/CAS (e.g. auth.id.sorbonne-universite.fr) reliably returns via custom URL scheme.
+        return false;
     }
 
     /**
