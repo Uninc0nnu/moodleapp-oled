@@ -3,6 +3,7 @@
 
     <ion-tab-bar [slot]="tabsPlacement() === 'side' ? 'top' : 'bottom'" class="mainmenu-tabs"
         [class.dock-hidden]="dockHidden()"
+        (touchstart)="onDockTouchStart($event)" (touchmove)="onDockTouchMove($event)" (touchend)="onDockTouchEnd()"
         [class.slide-in-bottom-animation]="visibility() === 'visible'" [class.slide-out-bottom-animation]="visibility() === 'hidden'">
         <core-loading [hideUntil]="loaded()" [placeholderType]="tabsPlacement() === 'bottom' ? 'rowwrap' : 'column'"
             [placeholderLimit]="loadingTabsLength" />

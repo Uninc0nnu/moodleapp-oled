@@ -80,6 +80,7 @@ export default class CoreMainMenuPage implements OnInit, OnDestroy {
     readonly dockHidden = signal(false);
     protected lastScrollTop = 0;
     protected scrollListener?: (ev: Event) => void;
+    protected lastScrubbedTab?: string;
 
     tabs: HandlerToDisplay[] = [];
     allHandlers?: CoreMainMenuHandlerToDisplay[];
@@ -118,6 +119,7 @@ export default class CoreMainMenuPage implements OnInit, OnDestroy {
                 this.isMainScreen.set(!this.mainTabs().outlet?.canGoBack());
                 this.dockHidden.set(false);
                 this.lastScrollTop = 0;
+                setTimeout(() => this.enableIonScrollEvents(), 200);
             });
 
         if (CorePlatform.isIOS()) {
@@ -184,22 +186,55 @@ export default class CoreMainMenuPage implements OnInit, OnDestroy {
         });
 
         this.scrollListener = (ev: Event) => {
-            const target = ev.target as HTMLElement | null;
-            if (!target || typeof target.scrollTop !== 'number') {
+            const detail = (ev as CustomEvent<{ scrollTop?: number; deltaY?: number }>).detail;
+            const top = detail?.scrollTop ?? (ev.target as HTMLElement | null)?.scrollTop;
+            if (typeof top !== 'number') {
                 return;
             }
-            const top = target.scrollTop;
-            const delta = top - this.lastScrollTop;
+            const delta = detail?.deltaY ?? (top - this.lastScrollTop);
             if (top <= 20) {
                 this.dockHidden.set(false);
-            } else if (delta > 8 && top > 40) {
+            } else if (delta > 6 && top > 40) {
                 this.dockHidden.set(true);
             } else if (delta < -6) {
                 this.dockHidden.set(false);
             }
             this.lastScrollTop = top;
         };
-        this.hostElement.addEventListener('scroll', this.scrollListener, { passive: true, capture: true });
+        this.hostElement.addEventListener('ionScroll', this.scrollListener, { passive: true, capture: true });
+        setTimeout(() => this.enableIonScrollEvents(), 400);
+    }
+
+    protected enableIonScrollEvents(): void {
+        this.hostElement.querySelectorAll('ion-content').forEach((el) => {
+            (el as HTMLElement & { scrollEvents?: boolean }).scrollEvents = true;
+        });
+    }
+
+    onDockTouchStart(ev: TouchEvent): void {
+        const touch = ev.touches[0];
+        if (!touch) {
+            return;
+        }
+        const btn = document.elementFromPoint(touch.clientX, touch.clientY)?.closest('ion-tab-button');
+        this.lastScrubbedTab = btn?.getAttribute('ng-reflect-tab') || btn?.getAttribute('tab') || undefined;
+    }
+
+    onDockTouchMove(ev: TouchEvent): void {
+        const touch = ev.touches[0];
+        if (!touch) {
+            return;
+        }
+        const btn = document.elementFromPoint(touch.clientX, touch.clientY)?.closest('ion-tab-button');
+        const tabName = btn?.getAttribute('ng-reflect-tab') || btn?.getAttribute('tab') || undefined;
+        if (tabName && tabName !== this.lastScrubbedTab) {
+            this.lastScrubbedTab = tabName;
+            this.mainTabs().select(tabName);
+        }
+    }
+
+    onDockTouchEnd(): void {
+        this.lastScrubbedTab = undefined;
     }
 
     /**
