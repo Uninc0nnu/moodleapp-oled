@@ -1,0 +1,162 @@
+name: Build Moodle OLED APK
+
+on:
+  workflow_dispatch:
+    inputs:
+      sync_upstream:
+        description: "Rebase oled-custom onto latest moodlehq/moodleapp main before building"
+        type: boolean
+        default: false
+  schedule:
+    # Every Monday at 06:00 UTC
+    - cron: "0 6 * * 1"
+
+permissions:
+  contents: write
+
+jobs:
+  build-android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+
+    steps:
+      - name: Checkout oled-custom
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Optional rebase onto upstream moodlehq/moodleapp
+        if: ${{ inputs.sync_upstream == true || github.event_name == 'schedule' }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git remote add upstream https://github.com/moodlehq/moodleapp.git || true
+          git fetch upstream main --depth=50
+          git rebase upstream/main || {
+            echo "::error::Rebase conflict with upstream/main. Resolve locally on oled-custom and push."
+            git rebase --abort
+            exit 1
+          }
+
+      - name: Setup Node.js 24
+        uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: "npm"
+
+      - name: Setup JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: "temurin"
+          java-version: "17"
+
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install Android SDK platforms & build-tools
+        run: |
+          yes | sdkmanager --licenses >/dev/null || true
+          sdkmanager "platform-tools" "platforms;android-36" "platforms;android-37.0" "build-tools;36.0.0"
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.13"
+
+      - name: Install npm dependencies
+        run: npm install --no-audit --no-fund
+
+      - name: Fetch French langpack (fr.json)
+        run: |
+          node -e "
+            const fs = require('fs');
+            (async () => {
+              const cfg = JSON.parse(fs.readFileSync('moodle.config.json', 'utf8'));
+              const ver = String(cfg.versionname || '5.3').split('.').slice(0, 2).join('.');
+              let res = await fetch('https://raw.githubusercontent.com/moodlehq/moodle-local_moodlemobileapp/langpack_' + ver + '/fr.json');
+              if (!res.ok) {
+                res = await fetch('https://raw.githubusercontent.com/moodlehq/moodle-local_moodlemobileapp/langpack_5.3/fr.json');
+              }
+              if (!res.ok) throw new Error('Failed to fetch fr.json: HTTP ' + res.status);
+              const fr = await res.json();
+              const idx = JSON.parse(fs.readFileSync('scripts/langindex.json', 'utf8'));
+              const filtered = {};
+              for (const k of Object.keys(idx).sort()) {
+                if (Object.prototype.hasOwnProperty.call(fr, k)) filtered[k] = fr[k];
+              }
+              fs.mkdirSync('src/assets/lang', { recursive: true });
+              fs.writeFileSync('src/assets/lang/fr.json', JSON.stringify(filtered, null, 2));
+              console.log('Generated fr.json (' + ver + '):', Object.keys(filtered).length, 'keys');
+            })();
+          "
+
+      - name: Add Android platform
+        run: |
+          chmod +x scripts/cordova-hooks/before_plugin_add.sh
+          npx cordova platform add android@15.0.0 --no-telemetry
+
+      - name: Decode signing keystore (if configured)
+        id: signing
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+        run: |
+          if [ -n "$KEYSTORE_B64" ]; then
+            echo "$KEYSTORE_B64" | base64 -d > release.keystore
+            echo "signed=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "signed=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Build signed release APK
+        if: steps.signing.outputs.signed == 'true'
+        env:
+          NODE_OPTIONS: "--max-old-space-size=8192"
+          NODE_ENV: "production"
+          KS_PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASS: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          npx ionic cordova build android --prod --release -- \
+            --packageType=apk \
+            --keystore="$PWD/release.keystore" \
+            --storePassword="$KS_PASS" \
+            --alias="$KEY_ALIAS" \
+            --password="$KEY_PASS"
+          cp platforms/android/app/build/outputs/apk/release/app-release.apk moodle-oled.apk
+
+      - name: Build debug APK (fallback when no keystore secrets)
+        if: steps.signing.outputs.signed != 'true'
+        env:
+          NODE_OPTIONS: "--max-old-space-size=8192"
+          NODE_ENV: "production"
+        run: |
+          npx ionic cordova build android --prod -- --packageType=apk
+          cp platforms/android/app/build/outputs/apk/debug/app-debug.apk moodle-oled.apk
+
+      - name: Extract version tag
+        id: meta
+        run: |
+          VER=$(node -p "require('./package.json').version")
+          DATE=$(date -u +%Y%m%d)
+          echo "tag=v${VER}-oled-${DATE}" >> "$GITHUB_OUTPUT"
+          echo "version=${VER}" >> "$GITHUB_OUTPUT"
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: moodle-oled-${{ steps.meta.outputs.tag }}
+          path: moodle-oled.apk
+
+      - name: Publish GitHub Release (Obtainium-compatible)
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.meta.outputs.tag }}
+          name: "Moodle OLED ${{ steps.meta.outputs.version }} (${{ steps.meta.outputs.tag }})"
+          body: |
+            Build automatique de **Moodle OLED** (v${{ steps.meta.outputs.version }}) :
+            - Thème sombre vrai noir OLED (`#000000`) + icône fond noir
+            - Pack de langue français (`fr.json`)
+            - Fix SSO/CAS Sorbonne (navigateur externe)
+            - Sélecteur de couleur d'accent dans *Réglages → Général*
+            - Onglet Accueil (Tableau de bord + Accueil du site) masqué → démarrage sur *Mes cours*
+          files: moodle-oled.apk
