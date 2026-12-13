@@ -210,5 +210,5 @@
 
 // Keep bottom FABs (e.g. Calendar "+") cleanly above the floating dock.
 ion-fab[vertical="bottom"] {
-    bottom: calc(82px + var(--ion-safe-area-bottom, 0px)) !important;
+    bottom: calc(120px + var(--ion-safe-area-bottom, 0px)) !important;
 }
