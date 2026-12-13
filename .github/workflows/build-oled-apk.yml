@@ -62,6 +62,22 @@ jobs:
         with:
           gradle-version: "8.13"
 
+      - name: Add Google Maven Central mirror (avoid GitHub runner 429)
+        run: |
+          mkdir -p ~/.gradle/init.d
+          cat <<'EOF' > ~/.gradle/init.d/maven-mirror.gradle
+          allprojects {
+            buildscript {
+              repositories {
+                maven { url "https://maven-central.storage-download.googleapis.com/maven2" }
+              }
+            }
+            repositories {
+              maven { url "https://maven-central.storage-download.googleapis.com/maven2" }
+            }
+          }
+          EOF
+
       - name: Install npm dependencies
         run: npm install --no-audit --no-fund
 
@@ -117,7 +133,7 @@ jobs:
           KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           KEY_PASS: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
-          npx ionic cordova build android --prod --release -- \
+          npx ionic cordova build android --prod --release -- -- \
             --packageType=apk \
             --keystore="$PWD/release.keystore" \
             --storePassword="$KS_PASS" \
@@ -131,7 +147,7 @@ jobs:
           NODE_OPTIONS: "--max-old-space-size=8192"
           NODE_ENV: "production"
         run: |
-          npx ionic cordova build android --prod -- --packageType=apk
+          npx ionic cordova build android --prod -- -- --packageType=apk
           cp platforms/android/app/build/outputs/apk/debug/app-debug.apk moodle-oled.apk
 
       - name: Extract version tag
