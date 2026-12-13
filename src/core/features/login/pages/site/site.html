@@ -124,6 +124,12 @@
 
         }
 
+        <!-- Manual token / deep-link login (OLED fork). -->
+        <ion-button expand="block" fill="outline" class="ion-margin-horizontal ion-margin-top" (click)="connectWithToken()">
+            <ion-icon slot="start" name="fas-key" aria-hidden="true" />
+            Coller un jeton / lien
+        </ion-button>
+
         <!-- Help. -->
         <ion-button class="ion-margin-top core-login-need-help core-button-as-link ion-text-wrap" (click)="showHelp()"
             aria-haspopup="dialog" expand="block" fill="clear">

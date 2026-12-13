@@ -154,7 +154,7 @@ jobs:
         id: meta
         run: |
           VER=$(node -p "require('./package.json').version")
-          DATE=$(date -u +%Y%m%d)
+          DATE=$(date -u +%Y%m%d-%H%M)
           echo "tag=v${VER}-oled-${DATE}" >> "$GITHUB_OUTPUT"
           echo "version=${VER}" >> "$GITHUB_OUTPUT"
 

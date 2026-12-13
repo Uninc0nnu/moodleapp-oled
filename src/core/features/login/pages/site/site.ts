@@ -616,6 +616,81 @@ export default class CoreLoginSitePage implements OnInit {
         return CoreSitesFactory.makeUnauthenticatedSite(siteUrl).shouldDisplayInformativeLinks();
     }
 
+    /**
+     * Connect directly using a pasted moodlemobile://token=... URL or raw web service token.
+     */
+    async connectWithToken(): Promise<void> {
+        const defaultUrl = (this.siteForm.value.siteUrl || '').trim() || 'https://moodle-sciences-26.sorbonne-universite.fr';
+        const alert = await CoreAlerts.show({
+            header: 'Connexion par jeton',
+            message: 'Colle le lien moodlemobile://token=... ou le jeton (32 car.) :',
+            inputs: [
+                {
+                    name: 'siteUrl',
+                    type: 'url',
+                    value: defaultUrl,
+                    placeholder: 'https://moodle-sciences-26.sorbonne-universite.fr',
+                },
+                {
+                    name: 'tokenInput',
+                    type: 'text',
+                    placeholder: 'moodlemobile://token=... ou jeton',
+                },
+            ],
+            buttons: [
+                { text: Translate.instant('core.cancel'), role: 'cancel' },
+                {
+                    text: Translate.instant('core.login.connect'),
+                    handler: (data: { siteUrl?: string; tokenInput?: string }) => {
+                        this.processPastedToken(data.siteUrl || defaultUrl, data.tokenInput || '');
+                    },
+                },
+            ],
+        });
+        await alert.present();
+    }
+
+    protected async processPastedToken(rawUrl: string, rawToken: string): Promise<void> {
+        const siteUrl = rawUrl.trim().replace(/\/+$/, '');
+        let token = rawToken.trim();
+        if (!siteUrl || !token) {
+            return;
+        }
+
+        const b64Match = token.match(/token=([A-Za-z0-9+/=]+)/);
+        if (b64Match && !/^[0-9a-f]{32}$/i.test(b64Match[1])) {
+            try {
+                const decoded = atob(b64Match[1]);
+                const parts = decoded.split(':::');
+                if (parts.length >= 2) {
+                    token = parts[1];
+                }
+            } catch {
+                // Keep raw value if not base64.
+            }
+        } else if (!/^[0-9a-f]{32}$/i.test(token)) {
+            try {
+                const decoded = atob(token);
+                const parts = decoded.split(':::');
+                if (parts.length >= 2) {
+                    token = parts[1];
+                }
+            } catch {
+                // Keep raw value.
+            }
+        }
+
+        const modal = await CoreLoadings.show('core.sending', true);
+        try {
+            await CoreSites.newSite(siteUrl, token);
+            await CoreNavigator.navigateToSiteHome();
+        } catch (error) {
+            CoreAlerts.showError(error, { default: 'Jeton invalide ou expiré' });
+        } finally {
+            modal.dismiss();
+        }
+    }
+
 }
 
 /**
