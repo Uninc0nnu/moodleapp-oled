@@ -109,6 +109,17 @@ ion-tabs {
     }
 
     &.placement-bottom {
+        ion-tab-bar {
+            margin: 0 16px calc(10px + var(--ion-safe-area-bottom, 0px)) 16px;
+            border-radius: 28px;
+            border: 1px solid var(--stroke);
+            --background: #0d0d0d;
+            background: #0d0d0d;
+            height: 58px;
+            padding: 0 8px;
+            box-shadow: 0 8px 24px rgba(0, 0, 0, 0.75);
+        }
+
         core-loading {
             --loading-placeholder-align-content: flex-start;
             --loading-placeholder-justify: space-around;
@@ -116,8 +127,9 @@ ion-tabs {
         }
 
         ion-tab-button {
-            border-top: 4px solid transparent;
-            border-bottom: 4px solid transparent;
+            border-top: 0;
+            border-bottom: 0;
+            --color-selected: var(--primary);
 
             &.tab-selected {
                 border-top-color: var(--core-bottom-tabs-border-color-active);
