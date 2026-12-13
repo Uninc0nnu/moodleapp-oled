@@ -91,6 +91,8 @@ jobs:
 
       - name: Add Android platform
         run: |
+          mkdir -p www
+          sed -i 's/\r$//' scripts/cordova-hooks/before_plugin_add.sh
           chmod +x scripts/cordova-hooks/before_plugin_add.sh
           npx cordova platform add android@15.0.0 --no-telemetry
 
