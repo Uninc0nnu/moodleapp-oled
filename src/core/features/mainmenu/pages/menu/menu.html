@@ -14,7 +14,7 @@
 
         @for (tab of tabs; track tab.page) {
             <ion-tab-button (keydown)="tabAction.keyDown(tab.page, $event)" (keyup)="tabAction.keyUp(tab.page, $event)"
-                [hidden]="!loaded() && tab.hide" [tab]="tab.page" [disabled]="tab.hide" layout="label-hide" class="{{tab.class}}"
+                [hidden]="!loaded() && tab.hide" [tab]="tab.page" [attr.data-tab]="tab.page" [disabled]="tab.hide" layout="label-hide" class="{{tab.class}}"
                 [selected]="tab.page === selectedTab" [tabindex]="selectedTab === tab.page ? 0 : -1" [attr.aria-controls]="tab.id">
                 <ion-icon class="core-tab-icon" [name]="tab.icon" aria-hidden="true" />
                 <ion-label aria-hidden="true">{{ tab.title | translate }}</ion-label>

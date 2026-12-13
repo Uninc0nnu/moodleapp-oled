@@ -203,6 +203,16 @@ export default class CoreMainMenuPage implements OnInit, OnDestroy {
         };
         this.hostElement.addEventListener('ionScroll', this.scrollListener, { passive: true, capture: true });
         setTimeout(() => this.enableIonScrollEvents(), 400);
+
+        // Global haptic feedback on interactive button/item taps across the app.
+        document.addEventListener('pointerdown', (ev: PointerEvent) => {
+            const el = (ev.target as HTMLElement | null)?.closest(
+                'button, a, ion-button, ion-tab-button, ion-item[button], ion-toggle, ion-checkbox, ion-radio, ion-segment-button, ion-back-button, [role="button"]',
+            );
+            if (el && typeof navigator.vibrate === 'function') {
+                navigator.vibrate(12);
+            }
+        }, { passive: true, capture: true });
     }
 
     protected enableIonScrollEvents(): void {
@@ -216,8 +226,8 @@ export default class CoreMainMenuPage implements OnInit, OnDestroy {
         if (!touch) {
             return;
         }
-        const btn = document.elementFromPoint(touch.clientX, touch.clientY)?.closest('ion-tab-button');
-        this.lastScrubbedTab = btn?.getAttribute('ng-reflect-tab') || btn?.getAttribute('tab') || undefined;
+        const btn = document.elementFromPoint(touch.clientX, touch.clientY)?.closest('ion-tab-button') as (HTMLElement & { tab?: string }) | null;
+        this.lastScrubbedTab = btn?.getAttribute('data-tab') || btn?.tab || undefined;
     }
 
     onDockTouchMove(ev: TouchEvent): void {
@@ -225,10 +235,13 @@ export default class CoreMainMenuPage implements OnInit, OnDestroy {
         if (!touch) {
             return;
         }
-        const btn = document.elementFromPoint(touch.clientX, touch.clientY)?.closest('ion-tab-button');
-        const tabName = btn?.getAttribute('ng-reflect-tab') || btn?.getAttribute('tab') || undefined;
+        const btn = document.elementFromPoint(touch.clientX, touch.clientY)?.closest('ion-tab-button') as (HTMLElement & { tab?: string }) | null;
+        const tabName = btn?.getAttribute('data-tab') || btn?.tab || undefined;
         if (tabName && tabName !== this.lastScrubbedTab) {
             this.lastScrubbedTab = tabName;
+            if (typeof navigator.vibrate === 'function') {
+                navigator.vibrate(10);
+            }
             this.mainTabs().select(tabName);
         }
     }
