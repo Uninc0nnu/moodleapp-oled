@@ -77,6 +77,9 @@ export default class CoreMainMenuPage implements OnInit, OnDestroy {
     });
 
     readonly hiddenAnimationFinished = signal(false);
+    readonly dockHidden = signal(false);
+    protected lastScrollTop = 0;
+    protected scrollListener?: (ev: Event) => void;
 
     tabs: HandlerToDisplay[] = [];
     allHandlers?: CoreMainMenuHandlerToDisplay[];
@@ -113,6 +116,8 @@ export default class CoreMainMenuPage implements OnInit, OnDestroy {
             .pipe(filter(event => event instanceof NavigationEnd))
             .subscribe(() => {
                 this.isMainScreen.set(!this.mainTabs().outlet?.canGoBack());
+                this.dockHidden.set(false);
+                this.lastScrollTop = 0;
             });
 
         if (CorePlatform.isIOS()) {
@@ -177,6 +182,24 @@ export default class CoreMainMenuPage implements OnInit, OnDestroy {
 
             CoreEvents.trigger(MAIN_MENU_VISIBILITY_UPDATED_EVENT);
         });
+
+        this.scrollListener = (ev: Event) => {
+            const target = ev.target as HTMLElement | null;
+            if (!target || typeof target.scrollTop !== 'number') {
+                return;
+            }
+            const top = target.scrollTop;
+            const delta = top - this.lastScrollTop;
+            if (top <= 20) {
+                this.dockHidden.set(false);
+            } else if (delta > 8 && top > 40) {
+                this.dockHidden.set(true);
+            } else if (delta < -6) {
+                this.dockHidden.set(false);
+            }
+            this.lastScrollTop = top;
+        };
+        this.hostElement.addEventListener('scroll', this.scrollListener, { passive: true, capture: true });
     }
 
     /**

@@ -117,14 +117,22 @@ ion-tabs {
             z-index: 1000;
             margin: 0 16px calc(10px + var(--ion-safe-area-bottom, 0px)) 16px;
             border-radius: 28px;
-            border: 1px solid rgba(255, 255, 255, 0.12);
+            overflow: hidden;
+            border: 1px solid rgba(255, 255, 255, 0.14);
             --background: rgba(18, 18, 18, 0.72);
             background: rgba(18, 18, 18, 0.72);
-            backdrop-filter: blur(20px) saturate(180%);
-            -webkit-backdrop-filter: blur(20px) saturate(180%);
+            backdrop-filter: blur(22px) saturate(180%);
+            -webkit-backdrop-filter: blur(22px) saturate(180%);
             height: 58px;
             padding: 0 8px;
             box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+            transition: transform 0.25s cubic-bezier(0.2, 0.8, 0.2, 1), opacity 0.2s ease;
+
+            &.dock-hidden {
+                transform: translateY(130%);
+                opacity: 0;
+                pointer-events: none;
+            }
         }
 
         core-loading {
@@ -136,7 +144,17 @@ ion-tabs {
         ion-tab-button {
             border-top: 0;
             border-bottom: 0;
+            --background: transparent;
+            --background-focused: transparent;
+            --background-hover: transparent;
+            --background-selected: transparent;
+            --ripple-color: transparent;
+            background: transparent !important;
             --color-selected: var(--primary);
+
+            &.tab-selected {
+                background: transparent !important;
+            }
 
             &.tab-selected {
                 border-top-color: var(--core-bottom-tabs-border-color-active);

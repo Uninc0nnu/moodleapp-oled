@@ -64,7 +64,7 @@
         <ion-item class="ion-text-wrap" lines="full">
             <ion-label>
                 <p class="item-heading ion-text-wrap">Couleur d'accent (OLED)</p>
-                <div style="display: flex; flex-wrap: wrap; gap: 12px; margin-top: 10px; margin-bottom: 4px;">
+                <div style="display: flex; flex-wrap: wrap; gap: 12px; padding: 6px; margin-top: 6px;">
                     @for (accent of accentColors; track accent.id) {
                         <button type="button" (click)="accentColorChanged(accent.id)" [attr.aria-label]="accent.name"
                             [title]="accent.name"
