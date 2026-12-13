@@ -1,5 +1,7 @@
-Moodle App
-=================
+Moodle App (Personal OLED Fork)
+==============================
+
+> **Note:** This is an **unofficial personal fork** of `moodlehq/moodleapp` (not affiliated with, endorsed by, or supported by Moodle Pty Ltd / Moodle HQ), customized for personal use with a true-black OLED dark theme.
 
 This is the primary repository of source code for the official mobile app for Moodle.
 
