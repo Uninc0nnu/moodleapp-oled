@@ -1,4 +1,5 @@
 name: Build Moodle OLED APK
+# Automated signed APK build & GitHub Release for Obtainium
 
 on:
   workflow_dispatch:
