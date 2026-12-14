@@ -50,7 +50,19 @@ module.exports = function (context) {
         fs.writeFileSync(path.join(anydpiDir, `ic_launcher_${preset}.xml`), adaptiveXml, 'utf8');
     }
 
-    // 2. Patch AndroidManifest.xml with <activity-alias> entries
+    // 2. Generate per-preset splash screen themes (Android 12+ windowSplashScreenAnimatedIcon)
+    const valuesDir = path.join(androidRes, 'values');
+    fs.mkdirSync(valuesDir, { recursive: true });
+    const splashStyles = PRESETS.map((preset) => `    <style name="Theme.App.SplashScreen.${capitalize(preset)}" parent="Theme.App.SplashScreen">
+        <item name="windowSplashScreenAnimatedIcon">@mipmap/ic_launcher_${preset}</item>
+    </style>`).join('\n');
+    fs.writeFileSync(
+        path.join(valuesDir, 'oled_splash_themes.xml'),
+        `<?xml version="1.0" encoding="utf-8"?>\n<resources>\n${splashStyles}\n</resources>\n`,
+        'utf8'
+    );
+
+    // 3. Patch AndroidManifest.xml with <activity-alias> entries
     let manifest = fs.readFileSync(manifestPath, 'utf8');
     if (manifest.includes('MainActivityOrange')) {
         return; // Already patched
@@ -68,12 +80,13 @@ module.exports = function (context) {
     const aliases = ALL_PRESETS.map((preset) => {
         const enabled = preset === 'orange' ? 'true' : 'false';
         const icon = preset === 'orange' ? '@mipmap/ic_launcher' : `@mipmap/ic_launcher_${preset}`;
+        const themeAttr = preset === 'orange' ? '' : `\n            android:theme="@style/Theme.App.SplashScreen.${capitalize(preset)}"`;
         return `        <activity-alias
             android:name=".MainActivity${capitalize(preset)}"
             android:enabled="${enabled}"
             android:exported="true"
             android:icon="${icon}"
-            android:label="@string/app_name"
+            android:label="@string/app_name"${themeAttr}
             android:targetActivity=".MainActivity">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
