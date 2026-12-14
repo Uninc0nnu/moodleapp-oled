@@ -294,6 +294,35 @@ export default class AddonCalendarIndexPage implements OnInit, OnDestroy {
         await AddonCalendarTimetableS2.setSelectedGroup(group);
     }
 
+    async onPdfFileSelected(event: Event): Promise<void> {
+        const input = event.target as HTMLInputElement | null;
+        const file = input?.files?.[0];
+        if (!file) {
+            return;
+        }
+
+        this.timetableLoading = true;
+        try {
+            const data = await AddonCalendarTimetableS2.importLocalPdf(file, this.selectedSemester, this.timetableData);
+            this.timetableData = data;
+            if (!this.selectedTimetableGroup && data.availableGroups.length > 0) {
+                this.selectedTimetableGroup = data.detectedGroup || data.availableGroups[0];
+                this.manualGroupInput = this.selectedTimetableGroup;
+                await AddonCalendarTimetableS2.setSelectedGroup(this.selectedTimetableGroup);
+            }
+        } catch (err) {
+            const msg = err instanceof Error ? err.message : String(err);
+            if (this.timetableData) {
+                this.timetableData = { ...this.timetableData, error: `Erreur lecture PDF : ${msg}` };
+            }
+        } finally {
+            this.timetableLoading = false;
+            if (input) {
+                input.value = '';
+            }
+        }
+    }
+
     filteredSlots(): TimetableSlot[] {
         if (!this.timetableData) {
             return [];

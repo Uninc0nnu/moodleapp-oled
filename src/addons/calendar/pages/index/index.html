@@ -90,6 +90,11 @@
                 <ion-input [(ngModel)]="manualGroupInput" placeholder="Ta classe (ex. MI-2)"
                     (keyup.enter)="applyManualGroup()" clearInput="true" />
                 <ion-button size="small" (click)="applyManualGroup()">OK</ion-button>
+                <ion-button size="small" fill="outline" (click)="pdfFileInput.click()" [disabled]="timetableLoading"
+                    aria-label="Importer un PDF">
+                    <ion-icon slot="icon-only" name="fas-file-pdf" aria-hidden="true" />
+                </ion-button>
+                <input #pdfFileInput type="file" accept="application/pdf,.pdf" hidden (change)="onPdfFileSelected($event)" />
             </div>
 
             @if (timetableData && timetableData.availableGroups.length > 0) {
@@ -190,9 +195,15 @@
                     <ion-button size="small" (click)="scanTimetable()" [disabled]="timetableLoading">
                         Rescanner Moodle
                     </ion-button>
+                    <ion-button size="small" fill="outline" (click)="pdfFileInput.click()" [disabled]="timetableLoading">
+                        Importer un PDF
+                    </ion-button>
                     <ion-button size="small" fill="outline" (click)="toggleTimetableMode()">
                         Calendrier (examens)
                     </ion-button>
+                    @if (timetableData?.error) {
+                        <p style="margin-top: 10px; color: var(--ion-color-danger);">{{ timetableData!.error }}</p>
+                    }
                 </div>
             }
 

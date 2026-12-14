@@ -254,6 +254,37 @@ export class AddonCalendarTimetableS2 {
         await CoreConfig.set(SELECTED_GROUP_KEY, group);
     }
 
+    static async importLocalPdf(
+        file: File,
+        semester: TimetableSemester,
+        existing: TimetableS2Data | null,
+    ): Promise<TimetableS2Data> {
+        const buffer = await file.arrayBuffer();
+        const s2Courses = existing?.s2Courses || [];
+        const parsed = await this.parseSorbonneTimetablePdf(buffer, s2Courses);
+
+        const groupSet = new Set<string>(existing?.availableGroups || []);
+        parsed.groups.forEach((g) => groupSet.add(g));
+        const availableGroups = Array.from(groupSet).sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
+
+        const pdfFilesFound = Array.from(new Set([...(existing?.pdfFilesFound || []), file.name]));
+
+        const result: TimetableS2Data = {
+            scannedAt: Date.now(),
+            s2Courses,
+            detectedGroup: existing?.detectedGroup || availableGroups[0],
+            availableGroups,
+            pdfFilesFound,
+            folderFound: true,
+            slots: parsed.slots,
+            error: parsed.slots.length === 0 ? `Aucun créneau détecté dans « ${file.name} ».` : undefined,
+        };
+
+        await CoreConfig.set(`${CACHE_KEY_PREFIX}${semester}`, JSON.stringify(result));
+
+        return result;
+    }
+
     static async scanAndBuildTimetable(semester: TimetableSemester = 'S2'): Promise<TimetableS2Data> {
         const site = CoreSites.getCurrentSite();
         if (!site) {
