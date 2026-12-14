@@ -487,6 +487,7 @@ export class CoreSettingsHelperProvider {
         CoreOledRuntimePrefs.hapticLevel = await CoreConfig.get<CoreOledHapticLevel>('CoreOledHapticLevel', 'normal');
         CoreOledRuntimePrefs.dockAutoHide = (await CoreConfig.get<number>('CoreOledDockAutoHide', 1)) === 1;
         CoreOledRuntimePrefs.headerAutoHide = (await CoreConfig.get<number>('CoreOledHeaderAutoHide', 1)) === 1;
+        document.documentElement.classList.toggle('oled-header-autohide', CoreOledRuntimePrefs.headerAutoHide);
         CoreOledRuntimePrefs.dockStyle = await CoreConfig.get<CoreOledDockStyle>('CoreOledDockStyle', 'glass');
         CoreOledRuntimePrefs.startTab = await CoreConfig.get<string>('CoreOledStartTab', 'courses');
         CoreOledRuntimePrefs.fontChoice = await CoreConfig.get<CoreOledFontChoice>('CoreOledFontChoice', 'app');
@@ -495,6 +496,7 @@ export class CoreSettingsHelperProvider {
 
     async setHeaderAutoHide(enabled: boolean): Promise<void> {
         CoreOledRuntimePrefs.headerAutoHide = enabled;
+        document.documentElement.classList.toggle('oled-header-autohide', enabled);
         if (!enabled) {
             document.documentElement.classList.remove('oled-header-hidden');
         }

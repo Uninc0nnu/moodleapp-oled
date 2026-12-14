@@ -232,16 +232,58 @@ ion-content {
     scroll-behavior: smooth;
 }
 
-// Auto-hide header on scroll down for near-fullscreen reading.
-ion-header {
-    transition: transform 0.25s cubic-bezier(0.2, 0.8, 0.2, 1), opacity 0.2s ease;
+// X / Twitter-style floating auto-hide header: content scrolls all the way to the top edge
+// with no blank bar left behind, and the blurred translucent header slides back over content on scroll up.
+:root.oled-header-autohide .ion-page > ion-header {
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    z-index: 20;
+    transition: transform 0.22s cubic-bezier(0.2, 0.8, 0.2, 1), opacity 0.18s ease;
     will-change: transform, opacity;
 }
 
-:root.oled-header-hidden ion-header {
+:root.dark.oled-header-autohide .ion-page > ion-header ion-toolbar {
+    --background: rgba(0, 0, 0, 0.78);
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
+}
+
+:root:not(.dark).oled-header-autohide .ion-page > ion-header ion-toolbar {
+    --background: rgba(255, 255, 255, 0.85);
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
+}
+
+:root.oled-header-autohide .ion-page > ion-header + ion-content {
+    --padding-top: calc(56px + var(--ion-safe-area-top, 0px));
+}
+
+:root.oled-header-autohide .ion-page > ion-header:has(ion-toolbar:nth-of-type(2)) + ion-content {
+    --padding-top: calc(108px + var(--ion-safe-area-top, 0px));
+}
+
+:root.oled-header-autohide .ion-page > ion-header + core-tabs {
+    padding-top: calc(56px + var(--ion-safe-area-top, 0px));
+}
+
+:root.oled-header-autohide.oled-header-hidden .ion-page > ion-header {
     transform: translate3d(0, -100%, 0);
     opacity: 0;
     pointer-events: none;
+}
+
+// Keep modal headers in normal document flow.
+:root.oled-header-autohide ion-modal .ion-page > ion-header {
+    position: relative;
+    transform: none !important;
+    opacity: 1 !important;
+    pointer-events: auto !important;
+}
+
+:root.oled-header-autohide ion-modal .ion-page > ion-header + ion-content {
+    --padding-top: 0px;
 }
 
 // Use Android system font (follows Samsung / One UI system font setting instead of forcing Roboto).
