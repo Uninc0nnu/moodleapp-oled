@@ -50,6 +50,7 @@ import {
     TimetableSemester,
     TimetableS2Data,
     TimetableSlot,
+    parseGroupClass,
 } from '../../services/timetable-s2';
 import { Subscription } from 'rxjs';
 
@@ -223,22 +224,12 @@ export default class AddonCalendarIndexPage implements OnInit, OnDestroy {
     protected async initTimetable(): Promise<void> {
         const [cached, savedGroup] = await Promise.all([
             AddonCalendarTimetableS2.getCachedData(this.selectedSemester),
-            AddonCalendarTimetableS2.getSelectedGroup(),
+            AddonCalendarTimetableS2.getSelectedGroup(this.selectedSemester),
         ]);
 
-        if (cached) {
-            this.timetableData = cached;
-            this.selectedTimetableGroup = savedGroup || cached.detectedGroup || cached.availableGroups[0] || '';
-            this.manualGroupInput = this.selectedTimetableGroup;
-        } else if (savedGroup) {
-            this.selectedTimetableGroup = savedGroup;
-            this.manualGroupInput = savedGroup;
-        }
-
-        // Refresh in background on first load or if no PDFs were cached yet.
-        if (!cached || cached.slots.length === 0) {
-            await this.scanTimetable();
-        }
+        this.timetableData = cached;
+        this.selectedTimetableGroup = savedGroup || cached?.detectedGroup || cached?.availableGroups[0] || '';
+        this.manualGroupInput = this.selectedTimetableGroup;
     }
 
     async switchSemester(semester: TimetableSemester): Promise<void> {
@@ -258,7 +249,7 @@ export default class AddonCalendarIndexPage implements OnInit, OnDestroy {
         try {
             const data = await AddonCalendarTimetableS2.scanAndBuildTimetable(this.selectedSemester);
             this.timetableData = data;
-            const savedGroup = await AddonCalendarTimetableS2.getSelectedGroup();
+            const savedGroup = await AddonCalendarTimetableS2.getSelectedGroup(this.selectedSemester);
             if (savedGroup) {
                 this.selectedTimetableGroup = savedGroup;
             } else {
@@ -276,22 +267,21 @@ export default class AddonCalendarIndexPage implements OnInit, OnDestroy {
     }
 
     async onTimetableGroupChange(): Promise<void> {
-        await AddonCalendarTimetableS2.setSelectedGroup(this.selectedTimetableGroup);
+        await AddonCalendarTimetableS2.setSelectedGroup(this.selectedTimetableGroup, this.selectedSemester);
     }
 
     async applyManualGroup(): Promise<void> {
-        const raw = (this.manualGroupInput || '').trim().toUpperCase();
-        const match = raw.match(/^([A-Z]{2,4})[-\s]?(\d{1,2})$/);
-        const normalized = match ? `${match[1]}-${parseInt(match[2], 10)}` : raw;
-        this.selectedTimetableGroup = normalized;
-        this.manualGroupInput = normalized;
-        await AddonCalendarTimetableS2.setSelectedGroup(normalized);
+        const parsed = parseGroupClass(this.manualGroupInput);
+        this.selectedTimetableGroup = parsed.full;
+        this.manualGroupInput = parsed.full;
+        await AddonCalendarTimetableS2.setSelectedGroup(parsed.full, this.selectedSemester);
     }
 
     async selectTimetableGroup(group: string): Promise<void> {
-        this.selectedTimetableGroup = group;
-        this.manualGroupInput = group;
-        await AddonCalendarTimetableS2.setSelectedGroup(group);
+        const parsed = parseGroupClass(group);
+        this.selectedTimetableGroup = parsed.full;
+        this.manualGroupInput = parsed.full;
+        await AddonCalendarTimetableS2.setSelectedGroup(parsed.full, this.selectedSemester);
     }
 
     async onPdfFileSelected(event: Event): Promise<void> {
@@ -308,7 +298,7 @@ export default class AddonCalendarIndexPage implements OnInit, OnDestroy {
             if (!this.selectedTimetableGroup && data.availableGroups.length > 0) {
                 this.selectedTimetableGroup = data.detectedGroup || data.availableGroups[0];
                 this.manualGroupInput = this.selectedTimetableGroup;
-                await AddonCalendarTimetableS2.setSelectedGroup(this.selectedTimetableGroup);
+                await AddonCalendarTimetableS2.setSelectedGroup(this.selectedTimetableGroup, this.selectedSemester);
             }
         } catch (err) {
             const msg = err instanceof Error ? err.message : String(err);
@@ -327,13 +317,36 @@ export default class AddonCalendarIndexPage implements OnInit, OnDestroy {
         if (!this.timetableData) {
             return [];
         }
-        if (!this.selectedTimetableGroup) {
-            return this.timetableData.slots;
-        }
 
-        return this.timetableData.slots.filter((slot) =>
-            slot.groups.length === 0 || slot.groups.includes(this.selectedTimetableGroup),
-        );
+        const enrolledCodes = this.timetableData.enrolledCourseCodes || [];
+        const selected = this.selectedTimetableGroup ? parseGroupClass(this.selectedTimetableGroup) : null;
+
+        return this.timetableData.slots.filter((slot) => {
+            // 1. Filter strictly to courses the user is enrolled in (excludes non-enrolled UEs like OIP).
+            if (enrolledCodes.length > 0 && slot.courseCode && !enrolledCodes.includes(slot.courseCode)) {
+                return false;
+            }
+
+            // 2. Filter strictly by class / TD group (e.g. MI-4B -> base MI-4 + sub-group B).
+            if (selected && selected.base) {
+                const matchesBase =
+                    slot.groups.length === 0 ||
+                    slot.groups.includes(selected.full) ||
+                    slot.groups.includes(selected.base);
+                if (!matchesBase) {
+                    return false;
+                }
+
+                if (selected.subLetter && slot.subGroup) {
+                    const subRegex = new RegExp(`\\b${selected.subLetter}\\b`, 'i');
+                    if (!subRegex.test(slot.subGroup)) {
+                        return false;
+                    }
+                }
+            }
+
+            return true;
+        });
     }
 
     slotsForDay(day: TimetableDay): TimetableSlot[] {

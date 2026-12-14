@@ -56,7 +56,7 @@
         <div class="oled-timetable-wrap">
             <div class="oled-tt-days" style="margin-bottom: 10px;">
                 <button type="button" [class.active]="selectedSemester === 'S1'" (click)="switchSemester('S1')">
-                    Semestre 1 (test)
+                    Semestre 1
                 </button>
                 <button type="button" [class.active]="selectedSemester === 'S2'" (click)="switchSemester('S2')">
                     Semestre 2
@@ -87,7 +87,7 @@
             </div>
 
             <div class="oled-tt-class-input-row">
-                <ion-input [(ngModel)]="manualGroupInput" placeholder="Ta classe (ex. MI-2)"
+                <ion-input [(ngModel)]="manualGroupInput" placeholder="Ta classe {{ selectedSemester }} (ex. MI-4B)"
                     (keyup.enter)="applyManualGroup()" clearInput="true" />
                 <ion-button size="small" (click)="applyManualGroup()">OK</ion-button>
                 <ion-button size="small" fill="outline" (click)="pdfFileInput.click()" [disabled]="timetableLoading"
@@ -184,16 +184,16 @@
                 }
             } @else {
                 <div class="oled-tt-empty">
-                    <h3>En attente des PDF du {{ selectedSemester === 'S1' ? 'semestre 1' : 'semestre 2' }}</h3>
+                    <h3>Aucun emploi du temps chargé ({{ selectedSemester }})</h3>
                     <p>
                         @if (timetableData?.folderFound) {
-                            Le dossier « Emploi du temps du {{ selectedSemester === 'S1' ? 'semestre 1' : 'semestre 2' }} » a bien été trouvé, mais aucun créneau PDF n'a été extrait.
+                            Le dossier « Emploi du temps du {{ selectedSemester === 'S1' ? 'semestre 1' : 'semestre 2' }} » a été trouvé, mais aucun créneau n'a été extrait. Tu peux importer ton PDF directement.
                         } @else {
-                            Aucun PDF d'emploi du temps {{ selectedSemester }} trouvé pour l'instant. Tire vers le bas pour rescanner Moodle.
+                            Appuie sur « Scanner Moodle » ou « Importer un PDF » pour charger ton emploi du temps {{ selectedSemester }}.
                         }
                     </p>
                     <ion-button size="small" (click)="scanTimetable()" [disabled]="timetableLoading">
-                        Rescanner Moodle
+                        Scanner Moodle
                     </ion-button>
                     <ion-button size="small" fill="outline" (click)="pdfFileInput.click()" [disabled]="timetableLoading">
                         Importer un PDF

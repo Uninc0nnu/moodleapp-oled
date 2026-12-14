@@ -41,9 +41,11 @@ export interface DetectedS2Course {
 export interface TimetableS2Data {
     scannedAt: number;
     s2Courses: DetectedS2Course[];
+    enrolledCourseCodes?: string[];
     detectedGroup?: string;
     availableGroups: string[];
     pdfFilesFound: string[];
+    manualPdfImported?: boolean;
     folderFound: boolean;
     slots: TimetableSlot[];
     error?: string;
@@ -65,7 +67,7 @@ interface PdfRect {
 }
 
 const CACHE_KEY_PREFIX = 'CoreOledTimetableCache_';
-const SELECTED_GROUP_KEY = 'CoreOledTimetableS2SelectedGroup';
+const SELECTED_GROUP_KEY_PREFIX = 'CoreOledTimetableSelectedGroup_';
 
 // S1 courses explicitly excluded per user request.
 const EXCLUDED_S1_CODES = ['UL1INMA1', 'UL1IN001', 'UL1MA001', 'UL1IN011'];
@@ -86,16 +88,47 @@ function formatMinutes(totalMin: number): string {
     return `${String(h).padStart(2, '0')}h${String(m).padStart(2, '0')}`;
 }
 
+export function parseGroupClass(value: string): { full: string; base: string; subLetter?: string } {
+    const clean = (value || '').trim().toUpperCase();
+    const match = clean.match(/^([A-Z]{2,4})[-\s]?(\d{1,2})\s*([A-Z])?$/);
+    if (!match) {
+        return { full: clean, base: clean };
+    }
+    const base = `${match[1]}-${parseInt(match[2], 10)}`;
+    const subLetter = match[3] || undefined;
+
+    return {
+        full: subLetter ? `${base}${subLetter}` : base,
+        base,
+        subLetter,
+    };
+}
+
 function extractNormalizedGroup(text: string): string | undefined {
-    // Ignore amphi ranges like "MI 1-5" so "amphi MI 1-5, MI-4" resolves to "MI-4" instead of "MI-1".
+    // Ignore amphi ranges like "MI 1-5" so "amphi MI 1-5, MI-4B" resolves to "MI-4B" instead of "MI-1".
     const withoutRanges = text.replace(/\b[A-Z]{2,4}[-\s]?\d{1,2}\s*-\s*\d{1,2}\b/gi, '');
-    // Matches patterns like MI-1, MI-2, MI 3, PC-2, BG-4, etc.
-    const match = withoutRanges.match(/\b([A-Z]{2,4})[-\s]?(\d{1,2})\b/i);
+    // Matches patterns like MI-1, MI-4B, MI4B, PC-2A, BG-4, etc.
+    const match = withoutRanges.match(/\b([A-Z]{2,4})[-\s]?(\d{1,2})([A-Z])?\b/i);
     if (!match) {
         return undefined;
     }
+    const base = `${match[1].toUpperCase()}-${parseInt(match[2], 10)}`;
+    const sub = match[3] ? match[3].toUpperCase() : '';
 
-    return `${match[1].toUpperCase()}-${parseInt(match[2], 10)}`;
+    return `${base}${sub}`;
+}
+
+function extractCourseCodes(courses: CoreEnrolledCourseData[]): string[] {
+    const codes = new Set<string>();
+    for (const c of courses) {
+        const text = `${c.shortname || ''} ${c.fullname || ''}`.toUpperCase();
+        const matches = text.match(/\bUL\d[A-Z0-9]{4,8}\b/g);
+        if (matches) {
+            matches.forEach((m) => codes.add(m));
+        }
+    }
+
+    return Array.from(codes);
 }
 
 function isCourseForSemester(course: CoreEnrolledCourseData, semester: TimetableSemester): boolean {
@@ -248,12 +281,12 @@ export class AddonCalendarTimetableS2 {
         }
     }
 
-    static async getSelectedGroup(): Promise<string> {
-        return await CoreConfig.get<string>(SELECTED_GROUP_KEY, '');
+    static async getSelectedGroup(semester: TimetableSemester = 'S2'): Promise<string> {
+        return await CoreConfig.get<string>(`${SELECTED_GROUP_KEY_PREFIX}${semester}`, '');
     }
 
-    static async setSelectedGroup(group: string): Promise<void> {
-        await CoreConfig.set(SELECTED_GROUP_KEY, group);
+    static async setSelectedGroup(group: string, semester: TimetableSemester = 'S2'): Promise<void> {
+        await CoreConfig.set(`${SELECTED_GROUP_KEY_PREFIX}${semester}`, group);
     }
 
     static async importLocalPdf(
@@ -262,7 +295,31 @@ export class AddonCalendarTimetableS2 {
         existing: TimetableS2Data | null,
     ): Promise<TimetableS2Data> {
         const buffer = await file.arrayBuffer();
-        const s2Courses = existing?.s2Courses || [];
+        let s2Courses = existing?.s2Courses || [];
+        let enrolledCourseCodes = existing?.enrolledCourseCodes || [];
+
+        // Fetch enrolled Moodle courses if not yet cached so non-enrolled UEs (e.g. OIP) are filtered out.
+        if (enrolledCourseCodes.length === 0 || s2Courses.length === 0) {
+            try {
+                const site = CoreSites.getCurrentSite();
+                if (site) {
+                    const allCourses = await CoreCourses.getUserCourses(true, site.getId());
+                    enrolledCourseCodes = extractCourseCodes(allCourses);
+                    if (s2Courses.length === 0) {
+                        const filtered = allCourses.filter((c) => isCourseForSemester(c, semester));
+                        s2Courses = filtered.map((c) => ({
+                            id: c.id,
+                            shortname: c.shortname || '',
+                            fullname: c.fullname || c.shortname || '',
+                            groups: [],
+                        }));
+                    }
+                }
+            } catch {
+                // Offline import still works with whatever is cached.
+            }
+        }
+
         const parsed = await this.parseSorbonneTimetablePdf(buffer, s2Courses);
 
         const groupSet = new Set<string>(existing?.availableGroups || []);
@@ -274,9 +331,11 @@ export class AddonCalendarTimetableS2 {
         const result: TimetableS2Data = {
             scannedAt: Date.now(),
             s2Courses,
+            enrolledCourseCodes,
             detectedGroup: existing?.detectedGroup || availableGroups[0],
             availableGroups,
             pdfFilesFound,
+            manualPdfImported: true,
             folderFound: true,
             slots: parsed.slots,
             error: parsed.slots.length === 0 ? `Aucun créneau détecté dans « ${file.name} ».` : undefined,
@@ -288,11 +347,13 @@ export class AddonCalendarTimetableS2 {
     }
 
     static async scanAndBuildTimetable(semester: TimetableSemester = 'S2'): Promise<TimetableS2Data> {
+        const previousCache = await this.getCachedData(semester);
         const site = CoreSites.getCurrentSite();
         if (!site) {
-            return {
+            return previousCache || {
                 scannedAt: Date.now(),
                 s2Courses: [],
+                enrolledCourseCodes: [],
                 availableGroups: [],
                 pdfFilesFound: [],
                 folderFound: false,
@@ -302,6 +363,7 @@ export class AddonCalendarTimetableS2 {
         }
 
         const allCourses = await CoreCourses.getUserCourses(false, site.getId());
+        const enrolledCourseCodes = extractCourseCodes(allCourses);
         const s2RawCourses = allCourses.filter((c) => isCourseForSemester(c, semester));
 
         // 1. Fetch user's Moodle groups for each S2 course.
@@ -436,16 +498,29 @@ export class AddonCalendarTimetableS2 {
             }
         }
 
+        // Preserve manually imported PDF slots if Moodle scan returned no slots.
+        const keepImported = previousCache?.manualPdfImported && previousCache.slots.length > 0 && allSlots.length === 0;
+        const finalSlots = keepImported ? previousCache.slots : allSlots;
+        const finalPdfFiles = keepImported
+            ? Array.from(new Set([...previousCache.pdfFilesFound, ...pdfUrls.map((p) => p.filename)]))
+            : pdfUrls.map((p) => p.filename);
+
+        if (keepImported && previousCache.availableGroups) {
+            previousCache.availableGroups.forEach((g) => allGroupsSet.add(g));
+        }
+
         const availableGroups = Array.from(allGroupsSet).sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
 
         const result: TimetableS2Data = {
             scannedAt: Date.now(),
             s2Courses,
+            enrolledCourseCodes,
             detectedGroup,
             availableGroups,
-            pdfFilesFound: pdfUrls.map((p) => p.filename),
-            folderFound,
-            slots: allSlots,
+            pdfFilesFound: finalPdfFiles,
+            manualPdfImported: keepImported || false,
+            folderFound: folderFound || Boolean(keepImported),
+            slots: finalSlots,
         };
 
         await CoreConfig.set(`${CACHE_KEY_PREFIX}${semester}`, JSON.stringify(result));
