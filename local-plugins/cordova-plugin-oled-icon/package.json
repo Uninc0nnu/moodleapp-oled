@@ -1,0 +1,11 @@
+{
+  "name": "cordova-plugin-oled-icon",
+  "version": "1.0.0",
+  "description": "Switch Android launcher icon alias based on OLED accent color",
+  "cordova": {
+    "id": "cordova-plugin-oled-icon",
+    "platforms": [
+      "android"
+    ]
+  }
+}
