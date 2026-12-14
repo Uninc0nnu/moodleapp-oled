@@ -150,13 +150,24 @@ jobs:
           npx ionic cordova build android --prod -- -- --packageType=apk
           cp platforms/android/app/build/outputs/apk/debug/app-debug.apk moodle-oled.apk
 
-      - name: Extract version tag
+      - name: Extract version tag and changelog
         id: meta
         run: |
           VER=$(node -p "require('./package.json').version")
           DATE=$(date -u +%Y%m%d-%H%M)
           echo "tag=v${VER}-oled-${DATE}" >> "$GITHUB_OUTPUT"
           echo "version=${VER}" >> "$GITHUB_OUTPUT"
+          LAST_TAG=$(git describe --tags --abbrev=0 2>/dev/null || echo "")
+          {
+            echo "changelog<<EOF"
+            if [ -n "$LAST_TAG" ]; then
+              git log "${LAST_TAG}..HEAD" --pretty=format:"- %s (%h)" --no-merges
+            else
+              git log -n 10 --pretty=format:"- %s (%h)" --no-merges
+            fi
+            echo ""
+            echo "EOF"
+          } >> "$GITHUB_OUTPUT"
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
@@ -170,10 +181,6 @@ jobs:
           tag_name: ${{ steps.meta.outputs.tag }}
           name: "Moodle OLED ${{ steps.meta.outputs.version }} (${{ steps.meta.outputs.tag }})"
           body: |
-            Build automatique de **Moodle OLED** (v${{ steps.meta.outputs.version }}) :
-            - Thème sombre vrai noir OLED (`#000000`) + icône fond noir
-            - Pack de langue français (`fr.json`)
-            - Fix SSO/CAS Sorbonne (navigateur externe)
-            - Sélecteur de couleur d'accent dans *Réglages → Général*
-            - Onglet Accueil (Tableau de bord + Accueil du site) masqué → démarrage sur *Mes cours*
+            ### Nouveautés de cette version (`v${{ steps.meta.outputs.version }}`)
+            ${{ steps.meta.outputs.changelog }}
           files: moodle-oled.apk
