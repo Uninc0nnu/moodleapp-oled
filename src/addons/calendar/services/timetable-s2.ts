@@ -87,8 +87,10 @@ function formatMinutes(totalMin: number): string {
 }
 
 function extractNormalizedGroup(text: string): string | undefined {
+    // Ignore amphi ranges like "MI 1-5" so "amphi MI 1-5, MI-4" resolves to "MI-4" instead of "MI-1".
+    const withoutRanges = text.replace(/\b[A-Z]{2,4}[-\s]?\d{1,2}\s*-\s*\d{1,2}\b/gi, '');
     // Matches patterns like MI-1, MI-2, MI 3, PC-2, BG-4, etc.
-    const match = text.match(/\b([A-Z]{2,4})[-\s]?(\d{1,2})\b/i);
+    const match = withoutRanges.match(/\b([A-Z]{2,4})[-\s]?(\d{1,2})\b/i);
     if (!match) {
         return undefined;
     }
