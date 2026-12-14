@@ -219,17 +219,13 @@ ion-fab[vertical="bottom"] {
     --core-progressbar-color: var(--primary);
 }
 
-// Smooth 120Hz GPU-composited animations & snappy page transitions.
-ion-app,
-ion-router-outlet,
-ion-card,
-ion-item,
-ion-button {
-    will-change: transform, opacity;
+// Keep split-view lists (e.g. Messages personnels) cleanly scrollable with top/bottom clearance.
+:root.oled-header-autohide core-split-view > ion-content.menu {
+    --padding-top: calc(56px + var(--ion-safe-area-top, 0px));
 }
 
-ion-content {
-    scroll-behavior: smooth;
+core-split-view > ion-content.menu {
+    --padding-bottom: calc(96px + var(--ion-safe-area-bottom, 0px));
 }
 
 // X / Twitter-style floating auto-hide header: content scrolls all the way to the top edge

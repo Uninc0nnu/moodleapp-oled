@@ -102,6 +102,7 @@ export default class AddonCalendarIndexPage implements OnInit, OnDestroy {
     timetableDays = TIMETABLE_DAYS;
     selectedDay: TimetableDay | 'ALL' = 'Lundi';
     selectedTimetableGroup = '';
+    manualGroupInput = '';
     filter: AddonCalendarFilter = {
         filtered: false,
         courseId: undefined,
@@ -226,6 +227,10 @@ export default class AddonCalendarIndexPage implements OnInit, OnDestroy {
         if (cached) {
             this.timetableData = cached;
             this.selectedTimetableGroup = savedGroup || cached.detectedGroup || cached.availableGroups[0] || '';
+            this.manualGroupInput = this.selectedTimetableGroup;
+        } else if (savedGroup) {
+            this.selectedTimetableGroup = savedGroup;
+            this.manualGroupInput = savedGroup;
         }
 
         // Refresh in background on first load or if no PDFs were cached yet.
@@ -243,11 +248,12 @@ export default class AddonCalendarIndexPage implements OnInit, OnDestroy {
             const data = await AddonCalendarTimetableS2.scanAndBuildTimetable();
             this.timetableData = data;
             const savedGroup = await AddonCalendarTimetableS2.getSelectedGroup();
-            if (savedGroup && data.availableGroups.includes(savedGroup)) {
+            if (savedGroup) {
                 this.selectedTimetableGroup = savedGroup;
             } else {
-                this.selectedTimetableGroup = data.detectedGroup || data.availableGroups[0] || savedGroup || '';
+                this.selectedTimetableGroup = data.detectedGroup || data.availableGroups[0] || '';
             }
+            this.manualGroupInput = this.selectedTimetableGroup;
         } finally {
             this.timetableLoading = false;
         }
@@ -260,6 +266,21 @@ export default class AddonCalendarIndexPage implements OnInit, OnDestroy {
 
     async onTimetableGroupChange(): Promise<void> {
         await AddonCalendarTimetableS2.setSelectedGroup(this.selectedTimetableGroup);
+    }
+
+    async applyManualGroup(): Promise<void> {
+        const raw = (this.manualGroupInput || '').trim().toUpperCase();
+        const match = raw.match(/^([A-Z]{2,4})[-\s]?(\d{1,2})$/);
+        const normalized = match ? `${match[1]}-${parseInt(match[2], 10)}` : raw;
+        this.selectedTimetableGroup = normalized;
+        this.manualGroupInput = normalized;
+        await AddonCalendarTimetableS2.setSelectedGroup(normalized);
+    }
+
+    async selectTimetableGroup(group: string): Promise<void> {
+        this.selectedTimetableGroup = group;
+        this.manualGroupInput = group;
+        await AddonCalendarTimetableS2.setSelectedGroup(group);
     }
 
     filteredSlots(): TimetableSlot[] {

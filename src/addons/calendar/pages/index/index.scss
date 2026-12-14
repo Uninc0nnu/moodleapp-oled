@@ -38,6 +38,47 @@
     }
 }
 
+.oled-tt-class-input-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 10px;
+    padding: 4px 8px 4px 12px;
+    border-radius: var(--oled-radius, 14px);
+    background: var(--ion-card-background, #111111);
+    border: 1px solid var(--ion-border-color, #222222);
+
+    ion-input {
+        flex: 1;
+        --padding-start: 0;
+        font-size: 0.9rem;
+        font-weight: 600;
+    }
+}
+
+.oled-tt-group-chips {
+    display: flex;
+    gap: 6px;
+    flex-wrap: wrap;
+    margin-bottom: 12px;
+
+    button {
+        padding: 5px 10px;
+        border-radius: 999px;
+        border: 1px solid var(--ion-border-color, #222222);
+        background: transparent;
+        color: var(--ion-text-color);
+        font-size: 0.78rem;
+        font-weight: 700;
+
+        &.active {
+            background: var(--ion-color-primary);
+            border-color: var(--ion-color-primary);
+            color: var(--ion-color-primary-contrast, #ffffff);
+        }
+    }
+}
+
 .oled-tt-days {
     display: flex;
     gap: 6px;

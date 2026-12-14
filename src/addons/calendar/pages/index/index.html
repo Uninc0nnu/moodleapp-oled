@@ -58,9 +58,9 @@
                 <div class="oled-tt-meta">
                     <span class="oled-tt-title">
                         @if (selectedTimetableGroup) {
-                            Groupe {{ selectedTimetableGroup }}
+                            Classe : {{ selectedTimetableGroup }}
                         } @else {
-                            Semestre 2
+                            Semestre 2 — Choisis ta classe
                         }
                     </span>
                     <span class="oled-tt-sub">
@@ -75,16 +75,24 @@
                         }
                     </span>
                 </div>
-
-                @if (timetableData && timetableData.availableGroups.length > 0) {
-                    <ion-select [(ngModel)]="selectedTimetableGroup" (ionChange)="onTimetableGroupChange()" interface="action-sheet"
-                        cancelText="Annuler" [interfaceOptions]="{ header: 'Choisir mon groupe' }">
-                        @for (grp of timetableData.availableGroups; track grp) {
-                            <ion-select-option [value]="grp">{{ grp }}</ion-select-option>
-                        }
-                    </ion-select>
-                }
             </div>
+
+            <div class="oled-tt-class-input-row">
+                <ion-input [(ngModel)]="manualGroupInput" placeholder="Ta classe (ex. MI-2)"
+                    (keyup.enter)="applyManualGroup()" clearInput="true" />
+                <ion-button size="small" (click)="applyManualGroup()">OK</ion-button>
+            </div>
+
+            @if (timetableData && timetableData.availableGroups.length > 0) {
+                <div class="oled-tt-group-chips">
+                    @for (grp of timetableData.availableGroups; track grp) {
+                        <button type="button" [class.active]="selectedTimetableGroup === grp"
+                            (click)="selectTimetableGroup(grp)">
+                            {{ grp }}
+                        </button>
+                    }
+                </div>
+            }
 
             @if (timetableLoading && !timetableData) {
                 <div class="oled-tt-empty">
