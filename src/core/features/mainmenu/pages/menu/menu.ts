@@ -197,11 +197,11 @@ export default class CoreMainMenuPage implements OnInit, OnDestroy {
                 return;
             }
             const delta = detail?.deltaY ?? (top - this.lastScrollTop);
-            if (top <= 20) {
+            if (top <= 0) {
                 this.dockHidden.set(false);
-            } else if (delta > 6 && top > 40) {
+            } else if (delta > 0) {
                 this.dockHidden.set(true);
-            } else if (delta < -6) {
+            } else if (delta < 0) {
                 this.dockHidden.set(false);
             }
             this.lastScrollTop = top;
