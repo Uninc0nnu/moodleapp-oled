@@ -60,15 +60,6 @@
             </core-dynamic-component>
         }
 
-        @if (showScanQR) {
-            <ion-item button (click)="scanQR()" [detail]="true">
-                <ion-icon name="fas-qrcode" slot="start" aria-hidden="true" />
-                <ion-label>
-                    <p class="item-heading">{{ 'core.scanqr' | translate }}</p>
-                </ion-label>
-            </ion-item>
-        }
-
         <ion-item button (click)="openSettings()" [attr.aria-label]="'core.settings.appsettings' | translate" [detail]="true">
             <ion-icon name="fas-gears" slot="start" aria-hidden="true" />
             <ion-label>
