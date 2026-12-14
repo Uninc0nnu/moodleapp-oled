@@ -98,6 +98,14 @@
             </ion-toggle>
         </ion-item>
         <ion-item class="ion-text-wrap">
+            <ion-select [(ngModel)]="uiTheme" (ionChange)="uiThemeChanged()" interface="action-sheet"
+                [cancelText]="'core.cancel' | translate" [interfaceOptions]="{header: 'Style d\'interface'}">
+                <div slot="label" class="item-heading ion-text-wrap">Style d'interface</div>
+                <ion-select-option value="base">Base (Moodle OLED)</ion-select-option>
+                <ion-select-option value="oneui">One UI (Samsung)</ion-select-option>
+            </ion-select>
+        </ion-item>
+        <ion-item class="ion-text-wrap">
             <ion-select [(ngModel)]="fontChoice" (ionChange)="fontChoiceChanged()" interface="action-sheet"
                 [cancelText]="'core.cancel' | translate" [interfaceOptions]="{header: 'Police de l\'application'}">
                 <div slot="label" class="item-heading ion-text-wrap">Police de l'application</div>
