@@ -212,3 +212,22 @@
 ion-fab[vertical="bottom"] {
     bottom: calc(120px + var(--ion-safe-area-bottom, 0px)) !important;
 }
+
+// Course progress bar: white track background + accent completion bar.
+:root {
+    --core-progressbar-background: #ffffff;
+    --core-progressbar-color: var(--primary);
+}
+
+// Smooth 120Hz GPU-composited animations & snappy page transitions.
+ion-app,
+ion-router-outlet,
+ion-card,
+ion-item,
+ion-button {
+    will-change: transform, opacity;
+}
+
+ion-content {
+    scroll-behavior: smooth;
+}

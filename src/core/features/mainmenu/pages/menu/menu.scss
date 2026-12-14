@@ -138,9 +138,30 @@ ion-tabs {
             }
 
             &.dock-hidden {
-                transform: translateY(130%);
+                transform: translate3d(0, 130%, 0);
                 opacity: 0;
                 pointer-events: none;
+            }
+
+            &.dock-style-oled {
+                --background: #000000;
+                background: #000000;
+                border: 1px solid #222222;
+                backdrop-filter: none;
+                -webkit-backdrop-filter: none;
+                --color: var(--gray-200);
+            }
+
+            &.dock-style-classic {
+                position: relative;
+                margin: 0;
+                border-radius: 0;
+                border-left: 0;
+                border-right: 0;
+                border-bottom: 0;
+                backdrop-filter: none;
+                -webkit-backdrop-filter: none;
+                box-shadow: none;
             }
         }
 

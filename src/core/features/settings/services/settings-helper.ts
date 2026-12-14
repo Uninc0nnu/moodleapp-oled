@@ -109,9 +109,10 @@ export class CoreSettingsHelperProvider {
 
         this.initDomSettings();
 
-        // Init OLED custom accent color.
+        // Init OLED custom accent color & preferences.
         const accentColor = await this.getAccentColor();
         this.applyAccentColor(accentColor);
+        await this.loadOledPreferences();
     }
 
     /**
@@ -482,6 +483,33 @@ export class CoreSettingsHelperProvider {
         return CoreConfig.get<string>('CoreOledAccentColor', 'orange');
     }
 
+    async loadOledPreferences(): Promise<void> {
+        CoreOledRuntimePrefs.hapticLevel = await CoreConfig.get<CoreOledHapticLevel>('CoreOledHapticLevel', 'normal');
+        CoreOledRuntimePrefs.dockAutoHide = (await CoreConfig.get<number>('CoreOledDockAutoHide', 1)) === 1;
+        CoreOledRuntimePrefs.dockStyle = await CoreConfig.get<CoreOledDockStyle>('CoreOledDockStyle', 'glass');
+        CoreOledRuntimePrefs.startTab = await CoreConfig.get<string>('CoreOledStartTab', 'courses');
+    }
+
+    async setHapticLevel(level: CoreOledHapticLevel): Promise<void> {
+        CoreOledRuntimePrefs.hapticLevel = level;
+        await CoreConfig.set('CoreOledHapticLevel', level);
+    }
+
+    async setDockAutoHide(enabled: boolean): Promise<void> {
+        CoreOledRuntimePrefs.dockAutoHide = enabled;
+        await CoreConfig.set('CoreOledDockAutoHide', enabled ? 1 : 0);
+    }
+
+    async setDockStyle(style: CoreOledDockStyle): Promise<void> {
+        CoreOledRuntimePrefs.dockStyle = style;
+        await CoreConfig.set('CoreOledDockStyle', style);
+    }
+
+    async setStartTab(tab: string): Promise<void> {
+        CoreOledRuntimePrefs.startTab = tab;
+        await CoreConfig.set('CoreOledStartTab', tab);
+    }
+
     /**
      * Apply and persist custom accent color.
      */
@@ -590,6 +618,35 @@ export class CoreSettingsHelperProvider {
 }
 
 export const CoreSettingsHelper = makeSingleton(CoreSettingsHelperProvider);
+
+export type CoreOledHapticLevel = 'off' | 'light' | 'normal' | 'strong';
+export type CoreOledDockStyle = 'glass' | 'oled' | 'classic';
+
+export const CoreOledRuntimePrefs: {
+    hapticLevel: CoreOledHapticLevel;
+    dockAutoHide: boolean;
+    dockStyle: CoreOledDockStyle;
+    startTab: string;
+} = {
+    hapticLevel: 'normal',
+    dockAutoHide: true,
+    dockStyle: 'glass',
+    startTab: 'courses',
+};
+
+export function triggerOledHaptic(msOverride?: number): void {
+    if (CoreOledRuntimePrefs.hapticLevel === 'off' || typeof navigator.vibrate !== 'function') {
+        return;
+    }
+    const ms = msOverride ?? (
+        CoreOledRuntimePrefs.hapticLevel === 'light'
+            ? 8
+            : CoreOledRuntimePrefs.hapticLevel === 'strong'
+                ? 22
+                : 12
+    );
+    navigator.vibrate(ms);
+}
 
 export type CoreOledAccentColor = {
     id: string;

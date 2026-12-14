@@ -48,6 +48,7 @@ import { CoreSharedModule } from '@/core/shared.module';
 import { CoreMainMenuUserButtonComponent } from '../../components/user-menu-button/user-menu-button';
 import { BackButtonPriority } from '@/core/constants';
 import { CoreKeyboard } from '@static/keyboard';
+import { CoreOledRuntimePrefs, CoreSettingsHelper, triggerOledHaptic } from '@features/settings/services/settings-helper';
 
 /**
  * Page that displays the main menu of the app.
@@ -186,6 +187,10 @@ export default class CoreMainMenuPage implements OnInit, OnDestroy {
         });
 
         this.scrollListener = (ev: Event) => {
+            if (!CoreOledRuntimePrefs.dockAutoHide) {
+                this.dockHidden.set(false);
+                return;
+            }
             const detail = (ev as CustomEvent<{ scrollTop?: number; deltaY?: number }>).detail;
             const top = detail?.scrollTop ?? (ev.target as HTMLElement | null)?.scrollTop;
             if (typeof top !== 'number') {
@@ -205,12 +210,13 @@ export default class CoreMainMenuPage implements OnInit, OnDestroy {
         setTimeout(() => this.enableIonScrollEvents(), 400);
 
         // Global haptic feedback on interactive button/item taps across the app.
+        CoreSettingsHelper.loadOledPreferences();
         document.addEventListener('pointerdown', (ev: PointerEvent) => {
             const el = (ev.target as HTMLElement | null)?.closest(
                 'button, a, ion-button, ion-tab-button, ion-item[button], ion-toggle, ion-checkbox, ion-radio, ion-segment-button, ion-back-button, [role="button"]',
             );
-            if (el && typeof navigator.vibrate === 'function') {
-                navigator.vibrate(12);
+            if (el) {
+                triggerOledHaptic();
             }
         }, { passive: true, capture: true });
     }
@@ -219,6 +225,10 @@ export default class CoreMainMenuPage implements OnInit, OnDestroy {
         this.hostElement.querySelectorAll('ion-content').forEach((el) => {
             (el as HTMLElement & { scrollEvents?: boolean }).scrollEvents = true;
         });
+    }
+
+    dockStyle(): string {
+        return CoreOledRuntimePrefs.dockStyle;
     }
 
     onDockTouchStart(ev: TouchEvent): void {
@@ -239,9 +249,7 @@ export default class CoreMainMenuPage implements OnInit, OnDestroy {
         const tabName = btn?.getAttribute('data-tab') || btn?.tab || undefined;
         if (tabName && tabName !== this.lastScrubbedTab) {
             this.lastScrubbedTab = tabName;
-            if (typeof navigator.vibrate === 'function') {
-                navigator.vibrate(10);
-            }
+            triggerOledHaptic(10);
             this.mainTabs().select(tabName);
         }
     }
@@ -308,8 +316,9 @@ export default class CoreMainMenuPage implements OnInit, OnDestroy {
             // No tab selected or handler no longer available, select the first one.
             await CoreWait.nextTick();
 
-            const tabPage = this.tabs[0] ? this.tabs[0].page : this.morePageName;
-            const tabPageParams = this.tabs[0] ? this.tabs[0].pageParams : {};
+            const preferredTab = this.tabs.find((t) => t.page === CoreOledRuntimePrefs.startTab);
+            const tabPage = preferredTab ? preferredTab.page : (this.tabs[0] ? this.tabs[0].page : this.morePageName);
+            const tabPageParams = preferredTab ? preferredTab.pageParams : (this.tabs[0] ? this.tabs[0].pageParams : {});
             this.logger.debug(`Select first tab: ${tabPage}.`, this.tabs);
 
             // Use navigate instead of mainTabs.select to be able to pass page params.
