@@ -15,6 +15,10 @@
         </ion-title>
         <ion-buttons slot="end">
             @if (showTimetable) {
+                <ion-button fill="clear" (click)="toggleTimetableEditMode()" [color]="timetableEditMode ? 'primary' : undefined"
+                    aria-label="Modifier l'emploi du temps">
+                    <ion-icon slot="icon-only" [name]="timetableEditMode ? 'fas-check' : 'fas-pen'" aria-hidden="true" />
+                </ion-button>
                 <ion-button fill="clear" (click)="scanTimetable()" [disabled]="timetableLoading" aria-label="Scanner Moodle S2">
                     <ion-icon slot="icon-only" name="fas-rotate" aria-hidden="true" />
                 </ion-button>
@@ -108,6 +112,84 @@
                 </div>
             }
 
+            @if (timetableEditMode) {
+                <div class="oled-tt-edit-banner">
+                    <span>Mode édition — touche un créneau pour le modifier</span>
+                    <ion-button size="small" (click)="openAddSlot()">
+                        <ion-icon slot="start" name="fas-plus" aria-hidden="true" />
+                        Ajouter
+                    </ion-button>
+                </div>
+            }
+
+            @if (showSlotEditor) {
+                <div class="oled-tt-editor-card">
+                    <h4>{{ editingSlotRef ? 'Modifier le créneau' : 'Nouveau créneau' }}</h4>
+
+                    <div class="oled-tt-form-row">
+                        <label>
+                            <span>Jour</span>
+                            <select [(ngModel)]="slotForm.day">
+                                @for (day of timetableDays; track day) {
+                                    <option [value]="day">{{ day }}</option>
+                                }
+                            </select>
+                        </label>
+                        <label>
+                            <span>Type</span>
+                            <select [(ngModel)]="slotForm.type">
+                                <option value="CS">Cours (CM/CS)</option>
+                                <option value="TD">TD</option>
+                                <option value="TME">TME</option>
+                                <option value="TP">TP</option>
+                                <option value="REM">Remédiation</option>
+                                <option value="OTHER">Autre</option>
+                            </select>
+                        </label>
+                    </div>
+
+                    <div class="oled-tt-form-row">
+                        <label>
+                            <span>Début</span>
+                            <input type="time" [(ngModel)]="slotForm.startTime" />
+                        </label>
+                        <label>
+                            <span>Fin</span>
+                            <input type="time" [(ngModel)]="slotForm.endTime" />
+                        </label>
+                    </div>
+
+                    <label class="oled-tt-form-full">
+                        <span>Matière / Titre</span>
+                        <input type="text" [(ngModel)]="slotForm.title" placeholder="ex. TD UL1MA002 Algèbre" />
+                    </label>
+
+                    <div class="oled-tt-form-row">
+                        <label>
+                            <span>Salle (optionnel)</span>
+                            <input type="text" [(ngModel)]="slotForm.room" placeholder="ex. 45-55 104" />
+                        </label>
+                        <label>
+                            <span>Groupe (optionnel)</span>
+                            <input type="text" [(ngModel)]="slotForm.subGroup" placeholder="ex. Groupe B" />
+                        </label>
+                    </div>
+
+                    <div class="oled-tt-editor-actions">
+                        @if (editingSlotRef) {
+                            <ion-button size="small" color="danger" fill="outline" (click)="deleteTimetableSlot(editingSlotRef)">
+                                Supprimer
+                            </ion-button>
+                        }
+                        <span style="flex: 1;"></span>
+                        <ion-button size="small" fill="outline" (click)="cancelSlotEditor()">Annuler</ion-button>
+                        <ion-button size="small" (click)="saveSlotEditor()" [disabled]="!slotForm.title.trim()">
+                            Enregistrer
+                        </ion-button>
+                    </div>
+                </div>
+            }
+
             @if (timetableLoading && !timetableData) {
                 <div class="oled-tt-empty">
                     <ion-spinner />
@@ -148,6 +230,16 @@
                                             }
                                         </div>
                                     </div>
+                                    @if (timetableEditMode) {
+                                        <div class="oled-tt-slot-actions">
+                                            <button type="button" (click)="openEditSlot(slot, $event)" aria-label="Modifier">
+                                                <ion-icon name="fas-pen" aria-hidden="true" />
+                                            </button>
+                                            <button type="button" class="danger" (click)="deleteTimetableSlot(slot, $event)" aria-label="Supprimer">
+                                                <ion-icon name="fas-trash" aria-hidden="true" />
+                                            </button>
+                                        </div>
+                                    }
                                 </div>
                             }
                         }
@@ -157,6 +249,9 @@
                         <div class="oled-tt-empty">
                             <h3>Aucun cours le {{ selectedDay }}</h3>
                             <p>Pas de créneau trouvé pour {{ selectedTimetableGroup || 'ton groupe' }} ce jour-là.</p>
+                            <ion-button size="small" fill="outline" (click)="openAddSlot()">
+                                Ajouter un créneau
+                            </ion-button>
                         </div>
                     } @else {
                         @for (slot of slotsForDay(selectedDay); track $index) {
@@ -178,6 +273,16 @@
                                         }
                                     </div>
                                 </div>
+                                @if (timetableEditMode) {
+                                    <div class="oled-tt-slot-actions">
+                                        <button type="button" (click)="openEditSlot(slot, $event)" aria-label="Modifier">
+                                            <ion-icon name="fas-pen" aria-hidden="true" />
+                                        </button>
+                                        <button type="button" class="danger" (click)="deleteTimetableSlot(slot, $event)" aria-label="Supprimer">
+                                            <ion-icon name="fas-trash" aria-hidden="true" />
+                                        </button>
+                                    </div>
+                                }
                             </div>
                         }
                     }
@@ -187,9 +292,9 @@
                     <h3>Aucun emploi du temps chargé ({{ selectedSemester }})</h3>
                     <p>
                         @if (timetableData?.folderFound) {
-                            Le dossier « Emploi du temps du {{ selectedSemester === 'S1' ? 'semestre 1' : 'semestre 2' }} » a été trouvé, mais aucun créneau n'a été extrait. Tu peux importer ton PDF directement.
+                            Le dossier « Emploi du temps du {{ selectedSemester === 'S1' ? 'semestre 1' : 'semestre 2' }} » a été trouvé, mais aucun créneau n'a été extrait. Tu peux importer ton PDF ou ajouter tes créneaux manuellement.
                         } @else {
-                            Appuie sur « Scanner Moodle » ou « Importer un PDF » pour charger ton emploi du temps {{ selectedSemester }}.
+                            Appuie sur « Scanner Moodle », « Importer un PDF » ou « Ajouter un créneau » pour configurer ton emploi du temps {{ selectedSemester }}.
                         }
                     </p>
                     <ion-button size="small" (click)="scanTimetable()" [disabled]="timetableLoading">
@@ -197,6 +302,9 @@
                     </ion-button>
                     <ion-button size="small" fill="outline" (click)="pdfFileInput.click()" [disabled]="timetableLoading">
                         Importer un PDF
+                    </ion-button>
+                    <ion-button size="small" fill="outline" (click)="openAddSlot()">
+                        Ajouter un créneau
                     </ion-button>
                     <ion-button size="small" fill="outline" (click)="toggleTimetableMode()">
                         Calendrier (examens)

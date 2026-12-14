@@ -248,3 +248,93 @@
         white-space: nowrap;
     }
 }
+
+.oled-tt-edit-banner {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 8px 12px;
+    margin-bottom: 12px;
+    border-radius: var(--oled-radius, 14px);
+    background: rgba(var(--ion-color-primary-rgb), 0.12);
+    border: 1px solid rgba(var(--ion-color-primary-rgb), 0.35);
+    font-size: 0.8rem;
+    font-weight: 600;
+}
+
+.oled-tt-editor-card {
+    padding: 14px;
+    margin-bottom: 14px;
+    border-radius: var(--oled-radius, 14px);
+    background: var(--ion-card-background, #111111);
+    border: 1px solid var(--ion-color-primary);
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+
+    h4 {
+        margin: 0;
+        font-size: 0.95rem;
+        font-weight: 700;
+    }
+
+    .oled-tt-form-row {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 10px;
+    }
+
+    label {
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+        font-size: 0.76rem;
+        font-weight: 600;
+        opacity: 0.9;
+
+        input,
+        select {
+            width: 100%;
+            padding: 8px 10px;
+            border-radius: 10px;
+            border: 1px solid var(--ion-border-color, #2a2a2a);
+            background: #000000;
+            color: var(--ion-text-color, #ffffff);
+            font-size: 0.88rem;
+            font-weight: 500;
+            color-scheme: dark;
+        }
+    }
+
+    .oled-tt-editor-actions {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        margin-top: 4px;
+    }
+}
+
+.oled-tt-slot-actions {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+
+    button {
+        width: 32px;
+        height: 32px;
+        border-radius: 10px;
+        border: 1px solid var(--ion-border-color, #222222);
+        background: transparent;
+        color: var(--ion-text-color);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 0.85rem;
+
+        &.danger {
+            color: var(--ion-color-danger, #f43f5e);
+            border-color: rgba(244, 63, 94, 0.35);
+        }
+    }
+}

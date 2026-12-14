@@ -50,7 +50,10 @@ import {
     TimetableSemester,
     TimetableS2Data,
     TimetableSlot,
+    TimetableSlotType,
+    formatMinutes,
     parseGroupClass,
+    parseTimeToMinutes,
 } from '../../services/timetable-s2';
 import { Subscription } from 'rxjs';
 
@@ -106,6 +109,26 @@ export default class AddonCalendarIndexPage implements OnInit, OnDestroy {
     selectedDay: TimetableDay | 'ALL' = 'Lundi';
     selectedTimetableGroup = '';
     manualGroupInput = '';
+    timetableEditMode = false;
+    showSlotEditor = false;
+    editingSlotRef: TimetableSlot | null = null;
+    slotForm: {
+        day: TimetableDay;
+        startTime: string;
+        endTime: string;
+        type: TimetableSlotType;
+        title: string;
+        room: string;
+        subGroup: string;
+    } = {
+        day: 'Lundi',
+        startTime: '08:30',
+        endTime: '10:30',
+        type: 'TD',
+        title: '',
+        room: '',
+        subGroup: '',
+    };
     filter: AddonCalendarFilter = {
         filtered: false,
         courseId: undefined,
@@ -322,8 +345,9 @@ export default class AddonCalendarIndexPage implements OnInit, OnDestroy {
         const selected = this.selectedTimetableGroup ? parseGroupClass(this.selectedTimetableGroup) : null;
 
         return this.timetableData.slots.filter((slot) => {
-            // 1. Filter strictly to courses the user is enrolled in (excludes non-enrolled UEs like OIP).
-            if (enrolledCodes.length > 0 && slot.courseCode && !enrolledCodes.includes(slot.courseCode)) {
+            // 1. Filter strictly to courses the user is enrolled in (excludes non-enrolled UEs like OIP),
+            //    except for manually edited/added slots.
+            if (!slot.manual && enrolledCodes.length > 0 && slot.courseCode && !enrolledCodes.includes(slot.courseCode)) {
                 return false;
             }
 
@@ -337,7 +361,7 @@ export default class AddonCalendarIndexPage implements OnInit, OnDestroy {
                     return false;
                 }
 
-                if (selected.subLetter && slot.subGroup) {
+                if (!slot.manual && selected.subLetter && slot.subGroup) {
                     const subRegex = new RegExp(`\\b${selected.subLetter}\\b`, 'i');
                     if (!subRegex.test(slot.subGroup)) {
                         return false;
@@ -354,9 +378,185 @@ export default class AddonCalendarIndexPage implements OnInit, OnDestroy {
     }
 
     openTimetableSlot(slot: TimetableSlot): void {
+        if (this.timetableEditMode) {
+            this.openEditSlot(slot);
+
+            return;
+        }
         if (slot.courseId) {
             CoreCourseHelper.openCourse({ id: slot.courseId });
         }
+    }
+
+    toggleTimetableEditMode(): void {
+        this.timetableEditMode = !this.timetableEditMode;
+        if (!this.timetableEditMode) {
+            this.showSlotEditor = false;
+            this.editingSlotRef = null;
+        }
+    }
+
+    openAddSlot(): void {
+        this.timetableEditMode = true;
+        this.editingSlotRef = null;
+        this.slotForm = {
+            day: this.selectedDay === 'ALL' ? 'Lundi' : this.selectedDay,
+            startTime: '08:30',
+            endTime: '10:30',
+            type: 'TD',
+            title: '',
+            room: '',
+            subGroup: '',
+        };
+        this.showSlotEditor = true;
+    }
+
+    openEditSlot(slot: TimetableSlot, event?: Event): void {
+        event?.stopPropagation();
+        this.editingSlotRef = slot;
+        this.slotForm = {
+            day: slot.day,
+            startTime: slot.startLabel.replace('h', ':'),
+            endTime: slot.endLabel.replace('h', ':'),
+            type: slot.type,
+            title: slot.title,
+            room: slot.room || '',
+            subGroup: slot.subGroup || '',
+        };
+        this.showSlotEditor = true;
+    }
+
+    cancelSlotEditor(): void {
+        this.showSlotEditor = false;
+        this.editingSlotRef = null;
+    }
+
+    protected slotTypeLabel(type: TimetableSlotType): string {
+        switch (type) {
+            case 'CS':
+                return 'Cours';
+            case 'TD':
+                return 'TD';
+            case 'TME':
+                return 'TME';
+            case 'TP':
+                return 'TP';
+            case 'REM':
+                return 'Remédiation';
+            default:
+                return 'Autre';
+        }
+    }
+
+    async saveSlotEditor(): Promise<void> {
+        const title = this.slotForm.title.trim();
+        if (!title) {
+            return;
+        }
+
+        const startMinutes = parseTimeToMinutes(this.slotForm.startTime, 8 * 60 + 30);
+        const endMinutes = Math.max(startMinutes + 15, parseTimeToMinutes(this.slotForm.endTime, startMinutes + 120));
+        const startLabel = formatMinutes(startMinutes);
+        const endLabel = formatMinutes(endMinutes);
+        const type = this.slotForm.type;
+        const typeLabel = this.slotTypeLabel(type);
+        const room = this.slotForm.room.trim() || undefined;
+        const subGroup = this.slotForm.subGroup.trim() || undefined;
+
+        if (!this.timetableData) {
+            this.timetableData = {
+                scannedAt: Date.now(),
+                s2Courses: [],
+                enrolledCourseCodes: [],
+                availableGroups: this.selectedTimetableGroup ? [this.selectedTimetableGroup] : [],
+                pdfFilesFound: [],
+                folderFound: false,
+                slots: [],
+            };
+        }
+
+        const codeMatch = title.match(/\b(UL\d[A-Z0-9]{4,8})\b/i);
+        const courseCode = codeMatch ? codeMatch[1].toUpperCase() : this.editingSlotRef?.courseCode;
+        let courseId = this.editingSlotRef?.courseId;
+        if (courseCode && !courseId) {
+            const matched = this.timetableData.s2Courses.find((c) =>
+                `${c.shortname} ${c.fullname}`.toUpperCase().includes(courseCode),
+            );
+            courseId = matched?.id;
+        }
+
+        const selectedParsed = this.selectedTimetableGroup ? parseGroupClass(this.selectedTimetableGroup) : null;
+        const groups = this.editingSlotRef
+            ? this.editingSlotRef.groups
+            : (selectedParsed?.base ? [selectedParsed.base] : []);
+
+        const updatedSlot: TimetableSlot = {
+            day: this.slotForm.day,
+            startMinutes,
+            endMinutes,
+            startLabel,
+            endLabel,
+            type,
+            typeLabel,
+            title,
+            courseCode,
+            courseId,
+            room,
+            subGroup,
+            groups,
+            rawText: title,
+            manual: true,
+        };
+
+        const slots = [...this.timetableData.slots];
+        if (this.editingSlotRef) {
+            const idx = slots.indexOf(this.editingSlotRef);
+            if (idx >= 0) {
+                slots[idx] = updatedSlot;
+            } else {
+                slots.push(updatedSlot);
+            }
+        } else {
+            slots.push(updatedSlot);
+        }
+
+        slots.sort((a, b) => {
+            const dayDiff = TIMETABLE_DAYS.indexOf(a.day) - TIMETABLE_DAYS.indexOf(b.day);
+            if (dayDiff !== 0) {
+                return dayDiff;
+            }
+
+            return a.startMinutes - b.startMinutes;
+        });
+
+        this.timetableData = {
+            ...this.timetableData,
+            slots,
+            error: undefined,
+        };
+        await AddonCalendarTimetableS2.saveData(this.timetableData, this.selectedSemester);
+
+        this.selectedDay = updatedSlot.day;
+        this.showSlotEditor = false;
+        this.editingSlotRef = null;
+    }
+
+    async deleteTimetableSlot(slot: TimetableSlot, event?: Event): Promise<void> {
+        event?.stopPropagation();
+        if (!this.timetableData) {
+            return;
+        }
+
+        const slots = this.timetableData.slots.filter((s) => s !== slot);
+        this.timetableData = {
+            ...this.timetableData,
+            slots,
+        };
+        if (this.editingSlotRef === slot) {
+            this.showSlotEditor = false;
+            this.editingSlotRef = null;
+        }
+        await AddonCalendarTimetableS2.saveData(this.timetableData, this.selectedSemester);
     }
 
     openS2Course(courseId: number): void {

@@ -28,6 +28,7 @@ export interface TimetableSlot {
     subGroup?: string;
     groups: string[];
     rawText: string;
+    manual?: boolean;
 }
 
 export interface DetectedS2Course {
@@ -80,12 +81,23 @@ function normalizeText(value: string): string {
         .toLowerCase();
 }
 
-function formatMinutes(totalMin: number): string {
+export function formatMinutes(totalMin: number): string {
     const clamped = Math.max(0, Math.min(23 * 60 + 59, Math.round(totalMin)));
     const h = Math.floor(clamped / 60);
     const m = clamped % 60;
 
     return `${String(h).padStart(2, '0')}h${String(m).padStart(2, '0')}`;
+}
+
+export function parseTimeToMinutes(value: string, fallback = 8 * 60 + 30): number {
+    const match = (value || '').trim().match(/^(\d{1,2})\s*[:hH]\s*(\d{2})$/);
+    if (!match) {
+        return fallback;
+    }
+    const h = Math.max(0, Math.min(23, parseInt(match[1], 10)));
+    const m = Math.max(0, Math.min(59, parseInt(match[2], 10)));
+
+    return h * 60 + m;
 }
 
 export function parseGroupClass(value: string): { full: string; base: string; subLetter?: string } {
@@ -287,6 +299,10 @@ export class AddonCalendarTimetableS2 {
 
     static async setSelectedGroup(group: string, semester: TimetableSemester = 'S2'): Promise<void> {
         await CoreConfig.set(`${SELECTED_GROUP_KEY_PREFIX}${semester}`, group);
+    }
+
+    static async saveData(data: TimetableS2Data, semester: TimetableSemester = 'S2'): Promise<void> {
+        await CoreConfig.set(`${CACHE_KEY_PREFIX}${semester}`, JSON.stringify(data));
     }
 
     static async importLocalPdf(
