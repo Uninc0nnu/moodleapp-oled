@@ -286,15 +286,63 @@ ion-content {
     --padding-top: 0px;
 }
 
-// Use Android system font (follows Samsung / One UI system font setting instead of forcing Roboto).
+// Local system font-face aliases for Samsung One UI (SamsungOne / sec) + Android system font.
+@font-face {
+    font-family: "SamsungOneLocal";
+    font-weight: 400;
+    font-style: normal;
+    src: local("SamsungOne"), local("SamsungOne-400"), local("SamsungOne 400"), local("SamsungOneUI"), local("SamsungOneUI-Regular"), local("One UI Sans"), local("sec");
+}
+
+@font-face {
+    font-family: "SamsungOneLocal";
+    font-weight: 500;
+    font-style: normal;
+    src: local("SamsungOne-500"), local("SamsungOne 500"), local("SamsungOne-600"), local("SamsungOne 600"), local("SamsungOne Medium"), local("SamsungOneUI-Medium"), local("SamsungOne");
+}
+
+@font-face {
+    font-family: "SamsungOneLocal";
+    font-weight: 600;
+    font-style: normal;
+    src: local("SamsungOne-600"), local("SamsungOne 600"), local("SamsungOne-700"), local("SamsungOne 700"), local("SamsungOne SemiBold"), local("SamsungOne Bold");
+}
+
+@font-face {
+    font-family: "SamsungOneLocal";
+    font-weight: 700;
+    font-style: normal;
+    src: local("SamsungOne-700"), local("SamsungOne 700"), local("SamsungOne Bold"), local("SamsungOneUI-Bold"), local("SamsungOne-800");
+}
+
+// Use Android / Samsung system font (SamsungOne on Galaxy devices) instead of forcing Roboto.
 :root.oled-font-system,
 :root.oled-font-system.md,
 :root.oled-font-system.ios {
-    --ion-default-font: sans-serif;
-    --ion-font-family: sans-serif;
+    --ion-default-font: "SamsungOneLocal", "SamsungOne", "SamsungOneUI", "One UI Sans", "sec", "sec-roboto", system-ui, sans-serif;
+    --ion-font-family: "SamsungOneLocal", "SamsungOne", "SamsungOneUI", "One UI Sans", "sec", "sec-roboto", system-ui, sans-serif;
+    --bs-body-font-family: var(--ion-font-family);
+    --bs-font-sans-serif: var(--ion-font-family);
 }
 
 :root.oled-font-system body,
-:root.oled-font-system ion-app {
-    font-family: sans-serif !important;
+:root.oled-font-system ion-app,
+:root.oled-font-system ion-content,
+:root.oled-font-system ion-header,
+:root.oled-font-system ion-title,
+:root.oled-font-system ion-item,
+:root.oled-font-system ion-label,
+:root.oled-font-system ion-button,
+:root.oled-font-system ion-card,
+:root.oled-font-system ion-input,
+:root.oled-font-system ion-textarea,
+:root.oled-font-system ion-select,
+:root.oled-font-system p,
+:root.oled-font-system h1,
+:root.oled-font-system h2,
+:root.oled-font-system h3,
+:root.oled-font-system h4,
+:root.oled-font-system h5,
+:root.oled-font-system h6 {
+    font-family: var(--ion-font-family) !important;
 }

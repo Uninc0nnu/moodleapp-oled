@@ -508,11 +508,16 @@ export class CoreSettingsHelperProvider {
         document.documentElement.classList.toggle('oled-font-system', useSystem);
         const root = document.documentElement.style;
         if (useSystem) {
-            root.setProperty('--ion-default-font', 'sans-serif');
-            root.setProperty('--ion-font-family', 'sans-serif');
+            const systemStack = '"SamsungOneLocal", "SamsungOne", "SamsungOneUI", "One UI Sans", "sec", "sec-roboto", system-ui, sans-serif';
+            root.setProperty('--ion-default-font', systemStack);
+            root.setProperty('--ion-font-family', systemStack);
+            root.setProperty('--bs-body-font-family', systemStack);
+            root.setProperty('--bs-font-sans-serif', systemStack);
         } else {
             root.removeProperty('--ion-default-font');
             root.removeProperty('--ion-font-family');
+            root.removeProperty('--bs-body-font-family');
+            root.removeProperty('--bs-font-sans-serif');
         }
     }
 
