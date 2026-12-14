@@ -7,6 +7,7 @@ import { CoreSites } from '@services/sites';
 import { CoreConfig } from '@services/config';
 
 export type TimetableDay = 'Lundi' | 'Mardi' | 'Mercredi' | 'Jeudi' | 'Vendredi';
+export type TimetableSemester = 'S1' | 'S2';
 
 export const TIMETABLE_DAYS: TimetableDay[] = ['Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi'];
 
@@ -63,7 +64,7 @@ interface PdfRect {
     y2: number;
 }
 
-const CACHE_KEY = 'CoreOledTimetableS2Cache';
+const CACHE_KEY_PREFIX = 'CoreOledTimetableCache_';
 const SELECTED_GROUP_KEY = 'CoreOledTimetableS2SelectedGroup';
 
 // S1 courses explicitly excluded per user request.
@@ -95,23 +96,10 @@ function extractNormalizedGroup(text: string): string | undefined {
     return `${match[1].toUpperCase()}-${parseInt(match[2], 10)}`;
 }
 
-function isS2Course(course: CoreEnrolledCourseData): boolean {
+function isCourseForSemester(course: CoreEnrolledCourseData, semester: TimetableSemester): boolean {
     const combined = `${course.shortname || ''} ${course.fullname || ''}`;
     const upper = combined.toUpperCase();
     const norm = normalizeText(combined);
-
-    if (EXCLUDED_S1_CODES.some((code) => upper.includes(code))) {
-        return false;
-    }
-
-    if (KNOWN_S2_CODES.some((code) => upper.includes(code))) {
-        return true;
-    }
-
-    // Exclude S1 and general life/info sites.
-    if (/\bS1\b|[-_\s]S1[-_\s]|SEMESTRE\s*1/i.test(upper)) {
-        return false;
-    }
 
     if (
         norm.includes('site de vie') ||
@@ -125,7 +113,29 @@ function isS2Course(course: CoreEnrolledCourseData): boolean {
         return false;
     }
 
-    // Keep courses explicitly tagged S2 or UE codes ending in 002/003/etc.
+    if (semester === 'S1') {
+        if (EXCLUDED_S1_CODES.some((code) => upper.includes(code))) {
+            return true;
+        }
+        if (KNOWN_S2_CODES.some((code) => upper.includes(code))) {
+            return false;
+        }
+
+        return /\bS1\b|[-_\s]S1[-_\s]|SEMESTRE\s*1/i.test(upper);
+    }
+
+    if (EXCLUDED_S1_CODES.some((code) => upper.includes(code))) {
+        return false;
+    }
+
+    if (KNOWN_S2_CODES.some((code) => upper.includes(code))) {
+        return true;
+    }
+
+    if (/\bS1\b|[-_\s]S1[-_\s]|SEMESTRE\s*1/i.test(upper)) {
+        return false;
+    }
+
     if (/\bS2\b|[-_\s]S2[-_\s]|SEMESTRE\s*2/i.test(upper)) {
         return true;
     }
@@ -224,8 +234,8 @@ function transformPoint(m: number[], x: number, y: number): [number, number] {
 
 export class AddonCalendarTimetableS2 {
 
-    static async getCachedData(): Promise<TimetableS2Data | null> {
-        const raw = await CoreConfig.get<string>(CACHE_KEY, '');
+    static async getCachedData(semester: TimetableSemester = 'S2'): Promise<TimetableS2Data | null> {
+        const raw = await CoreConfig.get<string>(`${CACHE_KEY_PREFIX}${semester}`, '');
         if (!raw) {
             return null;
         }
@@ -244,7 +254,7 @@ export class AddonCalendarTimetableS2 {
         await CoreConfig.set(SELECTED_GROUP_KEY, group);
     }
 
-    static async scanAndBuildTimetable(): Promise<TimetableS2Data> {
+    static async scanAndBuildTimetable(semester: TimetableSemester = 'S2'): Promise<TimetableS2Data> {
         const site = CoreSites.getCurrentSite();
         if (!site) {
             return {
@@ -259,7 +269,7 @@ export class AddonCalendarTimetableS2 {
         }
 
         const allCourses = await CoreCourses.getUserCourses(false, site.getId());
-        const s2RawCourses = allCourses.filter(isS2Course);
+        const s2RawCourses = allCourses.filter((c) => isCourseForSemester(c, semester));
 
         // 1. Fetch user's Moodle groups for each S2 course.
         const s2Courses: DetectedS2Course[] = [];
@@ -325,6 +335,9 @@ export class AddonCalendarTimetableS2 {
             ? [integrationCourse, ...s2RawCourses]
             : s2RawCourses;
 
+        const semNum = semester === 'S1' ? '1' : '2';
+        const semTag = semester.toLowerCase();
+
         for (const course of coursesToSearchForPdf) {
             try {
                 const sections = await CoreCourse.getSections(course.id, false, true);
@@ -333,16 +346,19 @@ export class AddonCalendarTimetableS2 {
                     const isPlanningSection =
                         sectionNorm.includes('planning') ||
                         sectionNorm.includes('emploi du temps') ||
-                        sectionNorm.includes('semestre 2');
+                        sectionNorm.includes(`semestre ${semNum}`);
 
                     const modules = CoreCourse.getSectionsModules([section]);
                     for (const mod of modules) {
                         const modNorm = normalizeText(mod.name || '');
-                        const isS2TimetableModule =
-                            (modNorm.includes('emploi du temps') || modNorm.includes('planning')) &&
-                            (modNorm.includes('semestre 2') || modNorm.includes('s2') || modNorm.includes('periode 2'));
+                        const matchesSem =
+                            modNorm.includes(`semestre ${semNum}`) ||
+                            modNorm.includes(`periode ${semNum}`) ||
+                            new RegExp(`\\b${semTag}\\b`).test(modNorm);
+                        const isTimetableModule =
+                            (modNorm.includes('emploi du temps') || modNorm.includes('planning')) && matchesSem;
 
-                        if (!isS2TimetableModule && !(isPlanningSection && modNorm.includes('semestre 2'))) {
+                        if (!isTimetableModule && !(isPlanningSection && matchesSem)) {
                             continue;
                         }
 
@@ -399,7 +415,7 @@ export class AddonCalendarTimetableS2 {
             slots: allSlots,
         };
 
-        await CoreConfig.set(CACHE_KEY, JSON.stringify(result));
+        await CoreConfig.set(`${CACHE_KEY_PREFIX}${semester}`, JSON.stringify(result));
 
         return result;
     }

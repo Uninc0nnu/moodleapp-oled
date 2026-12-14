@@ -47,6 +47,7 @@ import {
     AddonCalendarTimetableS2,
     TIMETABLE_DAYS,
     TimetableDay,
+    TimetableSemester,
     TimetableS2Data,
     TimetableSlot,
 } from '../../services/timetable-s2';
@@ -100,6 +101,7 @@ export default class AddonCalendarIndexPage implements OnInit, OnDestroy {
     timetableLoading = false;
     timetableData: TimetableS2Data | null = null;
     timetableDays = TIMETABLE_DAYS;
+    selectedSemester: TimetableSemester = 'S2';
     selectedDay: TimetableDay | 'ALL' = 'Lundi';
     selectedTimetableGroup = '';
     manualGroupInput = '';
@@ -220,7 +222,7 @@ export default class AddonCalendarIndexPage implements OnInit, OnDestroy {
 
     protected async initTimetable(): Promise<void> {
         const [cached, savedGroup] = await Promise.all([
-            AddonCalendarTimetableS2.getCachedData(),
+            AddonCalendarTimetableS2.getCachedData(this.selectedSemester),
             AddonCalendarTimetableS2.getSelectedGroup(),
         ]);
 
@@ -239,13 +241,22 @@ export default class AddonCalendarIndexPage implements OnInit, OnDestroy {
         }
     }
 
+    async switchSemester(semester: TimetableSemester): Promise<void> {
+        if (this.selectedSemester === semester) {
+            return;
+        }
+        this.selectedSemester = semester;
+        this.timetableData = null;
+        await this.initTimetable();
+    }
+
     async scanTimetable(): Promise<void> {
         if (this.timetableLoading) {
             return;
         }
         this.timetableLoading = true;
         try {
-            const data = await AddonCalendarTimetableS2.scanAndBuildTimetable();
+            const data = await AddonCalendarTimetableS2.scanAndBuildTimetable(this.selectedSemester);
             this.timetableData = data;
             const savedGroup = await AddonCalendarTimetableS2.getSelectedGroup();
             if (savedGroup) {
