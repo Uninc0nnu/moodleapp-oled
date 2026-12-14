@@ -24,7 +24,6 @@ import {
     CoreOledHapticLevel,
     CoreOledDockStyle,
     CoreOledFontChoice,
-    CoreOledUiTheme,
     CoreOledRuntimePrefs,
 } from '../../services/settings-helper';
 import { CoreIframe } from '@static/iframe';
@@ -73,7 +72,6 @@ export default class CoreSettingsGeneralPage {
     dockStyle: CoreOledDockStyle = 'glass';
     startTab = 'courses';
     fontChoice: CoreOledFontChoice = 'app';
-    uiTheme: CoreOledUiTheme = 'base';
     isAndroid = false;
     displayIframeHelp = false;
 
@@ -123,7 +121,6 @@ export default class CoreSettingsGeneralPage {
         this.dockStyle = CoreOledRuntimePrefs.dockStyle;
         this.startTab = CoreOledRuntimePrefs.startTab;
         this.fontChoice = CoreOledRuntimePrefs.fontChoice;
-        this.uiTheme = CoreOledRuntimePrefs.uiTheme;
 
         this.zoomLevels = Object.keys(CoreConstants.CONFIG.zoomlevels).map((value: CoreZoomLevel) =>
             ({
@@ -293,10 +290,6 @@ export default class CoreSettingsGeneralPage {
 
     fontChoiceChanged(): void {
         CoreSettingsHelper.setFontChoice(this.fontChoice);
-    }
-
-    uiThemeChanged(): void {
-        CoreSettingsHelper.setUiTheme(this.uiTheme);
     }
 
     dockStyleChanged(): void {

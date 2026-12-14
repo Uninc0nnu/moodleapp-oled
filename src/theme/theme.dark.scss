@@ -244,73 +244,15 @@ ion-header {
     pointer-events: none;
 }
 
-// One UI (Samsung) theme preset.
-:root.oled-theme-oneui {
-    --core-card-radius: 26px;
-
-    ion-header ion-toolbar {
-        --border-width: 0;
-    }
-
-    ion-title {
-        font-weight: 700;
-        letter-spacing: -0.02em;
-    }
-
-    ion-card,
-    .card {
-        border-radius: 26px !important;
-        overflow: hidden;
-    }
-
-    ion-button {
-        --border-radius: 22px;
-    }
-
-    ion-searchbar .searchbar-input-container {
-        border-radius: 22px !important;
-        overflow: hidden;
-    }
-
-    ion-modal .ion-page,
-    ion-popover .popover-content,
-    ion-action-sheet .action-sheet-group {
-        border-radius: 26px !important;
-    }
+// Use Android system font (follows Samsung / One UI system font setting instead of forcing Roboto).
+:root.oled-font-system,
+:root.oled-font-system.md,
+:root.oled-font-system.ios {
+    --ion-default-font: sans-serif;
+    --ion-font-family: sans-serif;
 }
 
-:root.dark.oled-theme-oneui {
-    ion-card,
-    .card,
-    ion-list.list-md {
-        --background: #171717;
-        background: #171717;
-        border: none !important;
-        box-shadow: none !important;
-    }
-
-    ion-list.list-md {
-        border-radius: 26px;
-        margin: 8px 12px;
-        overflow: hidden;
-    }
-}
-
-:root:not(.dark).oled-theme-oneui {
-    --ion-background-color: #f2f2f2;
-
-    ion-card,
-    .card,
-    ion-list.list-md {
-        --background: #ffffff;
-        background: #ffffff;
-        border: none !important;
-        box-shadow: 0 2px 10px rgba(0, 0, 0, 0.04) !important;
-    }
-
-    ion-list.list-md {
-        border-radius: 26px;
-        margin: 8px 12px;
-        overflow: hidden;
-    }
+:root.oled-font-system body,
+:root.oled-font-system ion-app {
+    font-family: sans-serif !important;
 }
