@@ -460,10 +460,13 @@ export class AddonCalendarTimetableS2 {
         data: ArrayBuffer,
         s2Courses: DetectedS2Course[],
     ): Promise<{ groups: string[]; slots: TimetableSlot[] }> {
-        // Use legacy build without external worker so it runs reliably inside Cordova Android WebView.
+        // Use legacy build with in-memory worker so it runs reliably inside Cordova Android WebView without external files.
         const pdfjs = await import('pdfjs-dist/legacy/build/pdf');
-        if (!pdfjs.GlobalWorkerOptions.workerSrc) {
-            pdfjs.GlobalWorkerOptions.workerSrc = 'pdf.worker.js';
+        if (!(globalThis as Record<string, unknown>).pdfjsWorker) {
+            const workerModule = await import('pdfjs-dist/legacy/build/pdf.worker.min.js');
+            (globalThis as Record<string, unknown>).pdfjsWorker = workerModule?.WorkerMessageHandler
+                ? workerModule
+                : (workerModule?.default ?? workerModule);
         }
         const getDoc = pdfjs.getDocument as (params: Record<string, unknown>) => ReturnType<typeof pdfjs.getDocument>;
         const loadingTask = getDoc({
