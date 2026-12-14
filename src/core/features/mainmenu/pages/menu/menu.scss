@@ -144,8 +144,8 @@ ion-tabs {
             }
 
             &.dock-style-oled {
-                --background: #000000;
-                background: #000000;
+                --background: #000000 !important;
+                background: #000000 !important;
                 border: 1px solid #222222;
                 backdrop-filter: none;
                 -webkit-backdrop-filter: none;
