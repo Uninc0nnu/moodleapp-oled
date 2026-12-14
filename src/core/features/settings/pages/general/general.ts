@@ -267,6 +267,8 @@ export default class CoreSettingsGeneralPage {
         this.selectedAccentColor = accentId;
         CoreSettingsHelper.applyAccentColor(accentId);
         CoreConfig.set('CoreOledAccentColor', accentId);
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        (window as any).cordova?.plugins?.OledIcon?.setIcon?.(accentId);
     }
 
     hapticLevelChanged(): void {
