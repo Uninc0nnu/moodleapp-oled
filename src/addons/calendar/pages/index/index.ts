@@ -42,6 +42,14 @@ import {
 import { CoreAlerts } from '@services/overlays/alerts';
 import { CoreSharedModule } from '@/core/shared.module';
 import { CoreMainMenuUserButtonComponent } from '@features/mainmenu/components/user-menu-button/user-menu-button';
+import { CoreCourseHelper } from '@features/course/services/course-helper';
+import {
+    AddonCalendarTimetableS2,
+    TIMETABLE_DAYS,
+    TimetableDay,
+    TimetableS2Data,
+    TimetableSlot,
+} from '../../services/timetable-s2';
 import { Subscription } from 'rxjs';
 
 /**
@@ -50,6 +58,7 @@ import { Subscription } from 'rxjs';
 @Component({
     selector: 'page-addon-calendar-index',
     templateUrl: 'index.html',
+    styleUrl: 'index.scss',
     imports: [
         CoreSharedModule,
         AddonCalendarCalendarComponent,
@@ -87,6 +96,12 @@ export default class AddonCalendarIndexPage implements OnInit, OnDestroy {
     syncIcon = CoreSyncIcon.LOADING;
     showCalendar = true;
     loadUpcoming = false;
+    showTimetable = true;
+    timetableLoading = false;
+    timetableData: TimetableS2Data | null = null;
+    timetableDays = TIMETABLE_DAYS;
+    selectedDay: TimetableDay | 'ALL' = 'Lundi';
+    selectedTimetableGroup = '';
     filter: AddonCalendarFilter = {
         filtered: false,
         courseId: undefined,
@@ -174,6 +189,13 @@ export default class AddonCalendarIndexPage implements OnInit, OnDestroy {
         this.loadUpcoming = !!CoreNavigator.getRouteBooleanParam('upcoming');
         this.showCalendar = !this.loadUpcoming;
 
+        // Default selected day to today (Mon-Fri), or Lundi on weekend.
+        const jsDay = new Date().getDay();
+        if (jsDay >= 1 && jsDay <= 5) {
+            this.selectedDay = TIMETABLE_DAYS[jsDay - 1];
+        }
+        this.initTimetable();
+
         this.routeSubscription = this.route.queryParams.subscribe(() => {
             this.filter.courseId = CoreNavigator.getRouteNumberParam('courseId');
             this.year = CoreNavigator.getRouteNumberParam('year');
@@ -189,6 +211,82 @@ export default class AddonCalendarIndexPage implements OnInit, OnDestroy {
         });
 
         CoreSites.loginNavigationFinished();
+    }
+
+    toggleTimetableMode(): void {
+        this.showTimetable = !this.showTimetable;
+    }
+
+    protected async initTimetable(): Promise<void> {
+        const [cached, savedGroup] = await Promise.all([
+            AddonCalendarTimetableS2.getCachedData(),
+            AddonCalendarTimetableS2.getSelectedGroup(),
+        ]);
+
+        if (cached) {
+            this.timetableData = cached;
+            this.selectedTimetableGroup = savedGroup || cached.detectedGroup || cached.availableGroups[0] || '';
+        }
+
+        // Refresh in background on first load or if no PDFs were cached yet.
+        if (!cached || cached.slots.length === 0) {
+            await this.scanTimetable();
+        }
+    }
+
+    async scanTimetable(): Promise<void> {
+        if (this.timetableLoading) {
+            return;
+        }
+        this.timetableLoading = true;
+        try {
+            const data = await AddonCalendarTimetableS2.scanAndBuildTimetable();
+            this.timetableData = data;
+            const savedGroup = await AddonCalendarTimetableS2.getSelectedGroup();
+            if (savedGroup && data.availableGroups.includes(savedGroup)) {
+                this.selectedTimetableGroup = savedGroup;
+            } else {
+                this.selectedTimetableGroup = data.detectedGroup || data.availableGroups[0] || savedGroup || '';
+            }
+        } finally {
+            this.timetableLoading = false;
+        }
+    }
+
+    async refreshTimetable(refresher?: HTMLIonRefresherElement): Promise<void> {
+        await this.scanTimetable();
+        refresher?.complete();
+    }
+
+    async onTimetableGroupChange(): Promise<void> {
+        await AddonCalendarTimetableS2.setSelectedGroup(this.selectedTimetableGroup);
+    }
+
+    filteredSlots(): TimetableSlot[] {
+        if (!this.timetableData) {
+            return [];
+        }
+        if (!this.selectedTimetableGroup) {
+            return this.timetableData.slots;
+        }
+
+        return this.timetableData.slots.filter((slot) =>
+            slot.groups.length === 0 || slot.groups.includes(this.selectedTimetableGroup),
+        );
+    }
+
+    slotsForDay(day: TimetableDay): TimetableSlot[] {
+        return this.filteredSlots().filter((slot) => slot.day === day);
+    }
+
+    openTimetableSlot(slot: TimetableSlot): void {
+        if (slot.courseId) {
+            CoreCourseHelper.openCourse({ id: slot.courseId });
+        }
+    }
+
+    openS2Course(courseId: number): void {
+        CoreCourseHelper.openCourse({ id: courseId });
     }
 
     /**

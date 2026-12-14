@@ -1,0 +1,209 @@
+.oled-timetable-wrap {
+    padding: 8px 14px 96px 14px;
+}
+
+.oled-tt-header-card {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 12px 14px;
+    margin-bottom: 12px;
+    border-radius: var(--oled-radius, 14px);
+    background: var(--ion-card-background, #111111);
+    border: 1px solid var(--ion-border-color, #222222);
+
+    .oled-tt-meta {
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+    }
+
+    .oled-tt-title {
+        font-size: 0.95rem;
+        font-weight: 700;
+    }
+
+    .oled-tt-sub {
+        font-size: 0.78rem;
+        opacity: 0.7;
+    }
+
+    ion-select {
+        max-width: 130px;
+        --padding-start: 8px;
+        --padding-end: 8px;
+        font-weight: 700;
+        color: var(--ion-color-primary);
+    }
+}
+
+.oled-tt-days {
+    display: flex;
+    gap: 6px;
+    margin-bottom: 14px;
+    overflow-x: auto;
+    padding-bottom: 2px;
+
+    button {
+        flex: 1 0 auto;
+        padding: 8px 10px;
+        border-radius: var(--oled-btn-radius, 10px);
+        border: 1px solid var(--ion-border-color, #222222);
+        background: transparent;
+        color: var(--ion-text-color);
+        font-size: 0.82rem;
+        font-weight: 600;
+        transition: background 0.18s ease, color 0.18s ease, border-color 0.18s ease;
+
+        &.active {
+            background: var(--ion-color-primary);
+            border-color: var(--ion-color-primary);
+            color: var(--ion-color-primary-contrast, #ffffff);
+        }
+    }
+}
+
+.oled-tt-day-heading {
+    font-size: 0.85rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    opacity: 0.7;
+    margin: 14px 4px 8px 4px;
+}
+
+.oled-tt-slot {
+    display: flex;
+    gap: 12px;
+    padding: 12px 14px;
+    margin-bottom: 10px;
+    border-radius: var(--oled-radius, 14px);
+    background: var(--ion-card-background, #111111);
+    border: 1px solid var(--ion-border-color, #222222);
+    border-left: 4px solid var(--ion-color-primary);
+
+    &.slot-cs {
+        border-left-color: #a855f7;
+    }
+
+    &.slot-td {
+        border-left-color: var(--ion-color-primary);
+    }
+
+    &.slot-tme,
+    &.slot-tp {
+        border-left-color: #10b981;
+    }
+
+    &.slot-rem {
+        border-left-color: #f43f5e;
+    }
+
+    .oled-tt-time {
+        min-width: 54px;
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+        font-size: 0.82rem;
+        font-weight: 700;
+        line-height: 1.35;
+
+        .end {
+            opacity: 0.6;
+            font-weight: 500;
+        }
+    }
+
+    .oled-tt-body {
+        flex: 1;
+        min-width: 0;
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+    }
+
+    .oled-tt-slot-title {
+        font-size: 0.94rem;
+        font-weight: 700;
+        line-height: 1.25;
+    }
+
+    .oled-tt-slot-meta {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+        align-items: center;
+        font-size: 0.78rem;
+        opacity: 0.8;
+    }
+
+    .oled-tt-pill {
+        display: inline-block;
+        padding: 2px 7px;
+        border-radius: 999px;
+        font-size: 0.72rem;
+        font-weight: 700;
+        background: rgba(var(--ion-color-primary-rgb), 0.16);
+        color: var(--ion-color-primary);
+    }
+}
+
+.oled-tt-empty {
+    padding: 20px 16px;
+    border-radius: var(--oled-radius, 14px);
+    background: var(--ion-card-background, #111111);
+    border: 1px solid var(--ion-border-color, #222222);
+    text-align: center;
+
+    h3 {
+        margin: 0 0 6px 0;
+        font-size: 1rem;
+        font-weight: 700;
+    }
+
+    p {
+        margin: 0 0 14px 0;
+        font-size: 0.85rem;
+        opacity: 0.75;
+    }
+}
+
+.oled-tt-courses-box {
+    margin-top: 14px;
+    padding: 12px 14px;
+    border-radius: var(--oled-radius, 14px);
+    background: var(--ion-card-background, #111111);
+    border: 1px solid var(--ion-border-color, #222222);
+
+    h4 {
+        margin: 0 0 8px 0;
+        font-size: 0.85rem;
+        font-weight: 700;
+        opacity: 0.85;
+    }
+
+    .oled-tt-course-row {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 8px;
+        padding: 6px 0;
+        border-top: 1px solid var(--ion-border-color, #222222);
+        font-size: 0.82rem;
+
+        &:first-of-type {
+            border-top: none;
+        }
+    }
+
+    .oled-tt-group-badge {
+        padding: 2px 8px;
+        border-radius: 999px;
+        font-size: 0.74rem;
+        font-weight: 700;
+        background: rgba(var(--ion-color-primary-rgb), 0.18);
+        color: var(--ion-color-primary);
+        white-space: nowrap;
+    }
+}

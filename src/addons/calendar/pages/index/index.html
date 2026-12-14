@@ -4,34 +4,197 @@
             <ion-back-button [text]="'core.back' | translate" />
         </ion-buttons>
         <ion-title>
-            <h1>{{ 'addon.calendar.calendar' | translate }}</h1>
-            @if (!showCalendar) {
-                <p class="subheading">{{ 'addon.calendar.upcomingevents' | translate }}</p>
+            @if (showTimetable) {
+                <h1>Emploi du temps S2</h1>
+            } @else {
+                <h1>{{ 'addon.calendar.calendar' | translate }}</h1>
+                @if (!showCalendar) {
+                    <p class="subheading">{{ 'addon.calendar.upcomingevents' | translate }}</p>
+                }
             }
         </ion-title>
         <ion-buttons slot="end">
-            <ion-button fill="clear" (click)="openFilter()" [ariaLabel]="'core.filter' | translate">
-                <ion-icon slot="icon-only" name="fas-filter" aria-hidden="true" />
-            </ion-button>
-            <core-context-menu>
-                @if (showCalendar) {
-                    <core-context-menu-item [priority]="800" [content]="'addon.calendar.upcomingevents' | translate"
-                        iconAction="fas-table-list" (action)="toggleDisplay()" />
-                } @else {
-                    <core-context-menu-item [priority]="800" [content]="'addon.calendar.monthlyview' | translate"
-                        iconAction="fas-calendar-days" (action)="toggleDisplay()" />
-                }
-                <core-context-menu-item [priority]="600" [content]="'core.settings.settings' | translate" (action)="openSettings()"
-                    iconAction="fas-gears" />
-                <core-context-menu-item [hidden]="!loaded || !hasOffline || !isOnline()" [priority]="400"
-                    [content]="'core.settings.synchronizenow' | translate" (action)="doRefresh(undefined, $event, true)"
-                    [iconAction]="syncIcon" [closeOnClick]="false" />
-            </core-context-menu>
+            @if (showTimetable) {
+                <ion-button fill="clear" (click)="scanTimetable()" [disabled]="timetableLoading" aria-label="Scanner Moodle S2">
+                    <ion-icon slot="icon-only" name="fas-rotate" aria-hidden="true" />
+                </ion-button>
+                <ion-button fill="clear" (click)="toggleTimetableMode()" aria-label="Calendrier des examens">
+                    <ion-icon slot="icon-only" name="fas-calendar-days" aria-hidden="true" />
+                </ion-button>
+            } @else {
+                <ion-button fill="clear" (click)="toggleTimetableMode()" aria-label="Emploi du temps S2">
+                    <ion-icon slot="icon-only" name="fas-clock" aria-hidden="true" />
+                </ion-button>
+                <ion-button fill="clear" (click)="openFilter()" [ariaLabel]="'core.filter' | translate">
+                    <ion-icon slot="icon-only" name="fas-filter" aria-hidden="true" />
+                </ion-button>
+                <core-context-menu>
+                    @if (showCalendar) {
+                        <core-context-menu-item [priority]="800" [content]="'addon.calendar.upcomingevents' | translate"
+                            iconAction="fas-table-list" (action)="toggleDisplay()" />
+                    } @else {
+                        <core-context-menu-item [priority]="800" [content]="'addon.calendar.monthlyview' | translate"
+                            iconAction="fas-calendar-days" (action)="toggleDisplay()" />
+                    }
+                    <core-context-menu-item [priority]="600" [content]="'core.settings.settings' | translate" (action)="openSettings()"
+                        iconAction="fas-gears" />
+                    <core-context-menu-item [hidden]="!loaded || !hasOffline || !isOnline()" [priority]="400"
+                        [content]="'core.settings.synchronizenow' | translate" (action)="doRefresh(undefined, $event, true)"
+                        [iconAction]="syncIcon" [closeOnClick]="false" />
+                </core-context-menu>
+            }
             <core-user-menu-button />
         </ion-buttons>
     </ion-toolbar>
 </ion-header>
 <ion-content>
+    @if (showTimetable) {
+        <ion-refresher slot="fixed" (ionRefresh)="refreshTimetable($event.target)">
+            <ion-refresher-content pullingText="Scanner l'emploi du temps S2..." />
+        </ion-refresher>
+
+        <div class="oled-timetable-wrap">
+            <div class="oled-tt-header-card">
+                <div class="oled-tt-meta">
+                    <span class="oled-tt-title">
+                        @if (selectedTimetableGroup) {
+                            Groupe {{ selectedTimetableGroup }}
+                        } @else {
+                            Semestre 2
+                        }
+                    </span>
+                    <span class="oled-tt-sub">
+                        @if (timetableLoading) {
+                            Scan des cours & PDF S2 en cours...
+                        } @else if (timetableData?.pdfFilesFound?.length) {
+                            {{ timetableData!.pdfFilesFound.length }} PDF analysé(s) · {{ filteredSlots().length }} créneau(x)
+                        } @else if (timetableData) {
+                            {{ timetableData.s2Courses.length }} cours S2 détecté(s)
+                        } @else {
+                            Appuie sur rafraîchir pour scanner Moodle
+                        }
+                    </span>
+                </div>
+
+                @if (timetableData && timetableData.availableGroups.length > 0) {
+                    <ion-select [(ngModel)]="selectedTimetableGroup" (ionChange)="onTimetableGroupChange()" interface="action-sheet"
+                        cancelText="Annuler" [interfaceOptions]="{ header: 'Choisir mon groupe' }">
+                        @for (grp of timetableData.availableGroups; track grp) {
+                            <ion-select-option [value]="grp">{{ grp }}</ion-select-option>
+                        }
+                    </ion-select>
+                }
+            </div>
+
+            @if (timetableLoading && !timetableData) {
+                <div class="oled-tt-empty">
+                    <ion-spinner />
+                    <p style="margin-top: 10px;">Scan de tes cours S2, groupes et PDF en cours...</p>
+                </div>
+            } @else if (timetableData && timetableData.slots.length > 0) {
+                <div class="oled-tt-days">
+                    @for (day of timetableDays; track day) {
+                        <button type="button" [class.active]="selectedDay === day" (click)="selectedDay = day">
+                            {{ day.slice(0, 3) }}
+                        </button>
+                    }
+                    <button type="button" [class.active]="selectedDay === 'ALL'" (click)="selectedDay = 'ALL'">
+                        Sem.
+                    </button>
+                </div>
+
+                @if (selectedDay === 'ALL') {
+                    @for (day of timetableDays; track day) {
+                        @if (slotsForDay(day).length > 0) {
+                            <div class="oled-tt-day-heading">{{ day }}</div>
+                            @for (slot of slotsForDay(day); track $index) {
+                                <div class="oled-tt-slot" [class]="'oled-tt-slot slot-' + slot.type.toLowerCase()"
+                                    (click)="openTimetableSlot(slot)">
+                                    <div class="oled-tt-time">
+                                        <span>{{ slot.startLabel }}</span>
+                                        <span class="end">{{ slot.endLabel }}</span>
+                                    </div>
+                                    <div class="oled-tt-body">
+                                        <div class="oled-tt-slot-title">{{ slot.title }}</div>
+                                        <div class="oled-tt-slot-meta">
+                                            <span class="oled-tt-pill">{{ slot.typeLabel }}</span>
+                                            @if (slot.room) {
+                                                <span>{{ slot.room === 'CF' ? 'Salle : voir Moodle' : slot.room }}</span>
+                                            }
+                                            @if (slot.subGroup) {
+                                                <span>· {{ slot.subGroup }}</span>
+                                            }
+                                        </div>
+                                    </div>
+                                </div>
+                            }
+                        }
+                    }
+                } @else {
+                    @if (slotsForDay(selectedDay).length === 0) {
+                        <div class="oled-tt-empty">
+                            <h3>Aucun cours le {{ selectedDay }}</h3>
+                            <p>Pas de créneau trouvé pour {{ selectedTimetableGroup || 'ton groupe' }} ce jour-là.</p>
+                        </div>
+                    } @else {
+                        @for (slot of slotsForDay(selectedDay); track $index) {
+                            <div class="oled-tt-slot" [class]="'oled-tt-slot slot-' + slot.type.toLowerCase()"
+                                (click)="openTimetableSlot(slot)">
+                                <div class="oled-tt-time">
+                                    <span>{{ slot.startLabel }}</span>
+                                    <span class="end">{{ slot.endLabel }}</span>
+                                </div>
+                                <div class="oled-tt-body">
+                                    <div class="oled-tt-slot-title">{{ slot.title }}</div>
+                                    <div class="oled-tt-slot-meta">
+                                        <span class="oled-tt-pill">{{ slot.typeLabel }}</span>
+                                        @if (slot.room) {
+                                            <span>{{ slot.room === 'CF' ? 'Salle : voir Moodle' : slot.room }}</span>
+                                        }
+                                        @if (slot.subGroup) {
+                                            <span>· {{ slot.subGroup }}</span>
+                                        }
+                                    </div>
+                                </div>
+                            </div>
+                        }
+                    }
+                }
+            } @else {
+                <div class="oled-tt-empty">
+                    <h3>En attente des PDF du semestre 2</h3>
+                    <p>
+                        @if (timetableData?.folderFound) {
+                            Le dossier « Emploi du temps du semestre 2 » a bien été trouvé, mais aucun PDF n'y est encore publié.
+                            Dès qu'un PDF y apparaîtra, l'emploi du temps se construira automatiquement.
+                        } @else {
+                            Aucun PDF d'emploi du temps S2 trouvé pour l'instant. Tire vers le bas pour rescanner Moodle.
+                        }
+                    </p>
+                    <ion-button size="small" (click)="scanTimetable()" [disabled]="timetableLoading">
+                        Rescanner Moodle
+                    </ion-button>
+                    <ion-button size="small" fill="outline" (click)="toggleTimetableMode()">
+                        Calendrier (examens)
+                    </ion-button>
+                </div>
+            }
+
+            @if (timetableData && timetableData.s2Courses.length > 0) {
+                <div class="oled-tt-courses-box">
+                    <h4>Cours S2 & groupes détectés</h4>
+                    @for (c of timetableData.s2Courses; track c.id) {
+                        <div class="oled-tt-course-row" (click)="openS2Course(c.id)">
+                            <span>{{ c.fullname }}</span>
+                            <span class="oled-tt-group-badge">
+                                {{ c.groups.length ? c.groups.join(', ') : 'Groupe non assigné' }}
+                            </span>
+                        </div>
+                    }
+                </div>
+            }
+        </div>
+    } @else {
     <ion-refresher slot="fixed" [disabled]="!loaded" (ionRefresh)="doRefresh($event.target)">
         <ion-refresher-content pullingText="{{ 'core.pulltorefresh' | translate }}" />
     </ion-refresher>
@@ -59,5 +222,6 @@
                 <span class="sr-only">{{ 'addon.calendar.newevent' | translate }}</span>
             </ion-fab-button>
         </ion-fab>
+    }
     }
 </ion-content>
