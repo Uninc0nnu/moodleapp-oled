@@ -278,7 +278,7 @@ export class CoreCoursePrefetchService {
 
             try {
                 const [sections, handlers, menuHandlers] = await Promise.all([
-                    CoreCourse.getSections(course.id, false, true, { siteId }),
+                    CoreCourse.getSections(course.id, false, true),
                     CoreCourseOptionsDelegate.getHandlersToDisplay(course, false),
                     CoreCourseOptionsDelegate.getMenuHandlersToDisplay(course, false),
                 ]);
