@@ -228,7 +228,9 @@ export default class CoreMainMenuPage implements OnInit, OnDestroy {
         setTimeout(() => this.enableIonScrollEvents(), 400);
 
         // Global haptic feedback on interactive button/item taps across the app.
-        CoreSettingsHelper.loadOledPreferences();
+        CoreSettingsHelper.loadOledPreferences().then(() => {
+            setTimeout(() => CoreSettingsHelper.maybeAutoOfflineSync(), 5000);
+        });
         document.addEventListener('pointerdown', (ev: PointerEvent) => {
             const el = (ev.target as HTMLElement | null)?.closest(
                 'button, a, ion-button, ion-tab-button, ion-item[button], ion-toggle, ion-checkbox, ion-radio, ion-segment-button, ion-back-button, [role="button"]',
