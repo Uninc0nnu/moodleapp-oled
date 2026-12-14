@@ -92,6 +92,19 @@
                 <p class="item-heading ion-text-wrap">Masquer le dock au défilement</p>
             </ion-toggle>
         </ion-item>
+        <ion-item>
+            <ion-toggle [(ngModel)]="headerAutoHide" (ionChange)="headerAutoHideChanged()">
+                <p class="item-heading ion-text-wrap">Masquer l'en-tête au défilement</p>
+            </ion-toggle>
+        </ion-item>
+        <ion-item class="ion-text-wrap">
+            <ion-select [(ngModel)]="fontChoice" (ionChange)="fontChoiceChanged()" interface="action-sheet"
+                [cancelText]="'core.cancel' | translate" [interfaceOptions]="{header: 'Police de l\'application'}">
+                <div slot="label" class="item-heading ion-text-wrap">Police de l'application</div>
+                <ion-select-option value="app">Police de base (Moodle)</ion-select-option>
+                <ion-select-option value="system">Police du système</ion-select-option>
+            </ion-select>
+        </ion-item>
         <ion-item class="ion-text-wrap">
             <ion-select [(ngModel)]="dockStyle" (ionChange)="dockStyleChanged()" interface="action-sheet"
                 [cancelText]="'core.cancel' | translate" [interfaceOptions]="{header: 'Style du dock'}">

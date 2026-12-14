@@ -119,6 +119,7 @@ export default class CoreMainMenuPage implements OnInit, OnDestroy {
             .subscribe(() => {
                 this.isMainScreen.set(!this.mainTabs().outlet?.canGoBack());
                 this.dockHidden.set(false);
+                document.documentElement.classList.remove('oled-header-hidden');
                 this.lastScrollTop = 0;
                 setTimeout(() => this.enableIonScrollEvents(), 200);
             });
@@ -187,10 +188,6 @@ export default class CoreMainMenuPage implements OnInit, OnDestroy {
         });
 
         this.scrollListener = (ev: Event) => {
-            if (!CoreOledRuntimePrefs.dockAutoHide) {
-                this.dockHidden.set(false);
-                return;
-            }
             const detail = (ev as CustomEvent<{ scrollTop?: number; deltaY?: number }>).detail;
             const top = detail?.scrollTop ?? (ev.target as HTMLElement | null)?.scrollTop;
             if (typeof top !== 'number') {
@@ -198,11 +195,32 @@ export default class CoreMainMenuPage implements OnInit, OnDestroy {
             }
             const delta = detail?.deltaY ?? (top - this.lastScrollTop);
             if (top <= 0) {
-                this.dockHidden.set(false);
+                if (CoreOledRuntimePrefs.dockAutoHide) {
+                    this.dockHidden.set(false);
+                }
+                if (CoreOledRuntimePrefs.headerAutoHide) {
+                    document.documentElement.classList.remove('oled-header-hidden');
+                }
             } else if (delta > 0) {
-                this.dockHidden.set(true);
+                if (CoreOledRuntimePrefs.dockAutoHide) {
+                    this.dockHidden.set(true);
+                }
+                if (CoreOledRuntimePrefs.headerAutoHide) {
+                    document.documentElement.classList.add('oled-header-hidden');
+                }
             } else if (delta < 0) {
+                if (CoreOledRuntimePrefs.dockAutoHide) {
+                    this.dockHidden.set(false);
+                }
+                if (CoreOledRuntimePrefs.headerAutoHide) {
+                    document.documentElement.classList.remove('oled-header-hidden');
+                }
+            }
+            if (!CoreOledRuntimePrefs.dockAutoHide) {
                 this.dockHidden.set(false);
+            }
+            if (!CoreOledRuntimePrefs.headerAutoHide) {
+                document.documentElement.classList.remove('oled-header-hidden');
             }
             this.lastScrollTop = top;
         };

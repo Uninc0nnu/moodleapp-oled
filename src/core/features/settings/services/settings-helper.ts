@@ -486,8 +486,34 @@ export class CoreSettingsHelperProvider {
     async loadOledPreferences(): Promise<void> {
         CoreOledRuntimePrefs.hapticLevel = await CoreConfig.get<CoreOledHapticLevel>('CoreOledHapticLevel', 'normal');
         CoreOledRuntimePrefs.dockAutoHide = (await CoreConfig.get<number>('CoreOledDockAutoHide', 1)) === 1;
+        CoreOledRuntimePrefs.headerAutoHide = (await CoreConfig.get<number>('CoreOledHeaderAutoHide', 1)) === 1;
         CoreOledRuntimePrefs.dockStyle = await CoreConfig.get<CoreOledDockStyle>('CoreOledDockStyle', 'glass');
         CoreOledRuntimePrefs.startTab = await CoreConfig.get<string>('CoreOledStartTab', 'courses');
+        CoreOledRuntimePrefs.fontChoice = await CoreConfig.get<CoreOledFontChoice>('CoreOledFontChoice', 'app');
+        this.applyFontChoice(CoreOledRuntimePrefs.fontChoice);
+    }
+
+    async setHeaderAutoHide(enabled: boolean): Promise<void> {
+        CoreOledRuntimePrefs.headerAutoHide = enabled;
+        if (!enabled) {
+            document.documentElement.classList.remove('oled-header-hidden');
+        }
+        await CoreConfig.set('CoreOledHeaderAutoHide', enabled ? 1 : 0);
+    }
+
+    applyFontChoice(choice: CoreOledFontChoice): void {
+        const root = document.documentElement.style;
+        if (choice === 'system') {
+            root.setProperty('--ion-font-family', 'system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif');
+        } else {
+            root.removeProperty('--ion-font-family');
+        }
+    }
+
+    async setFontChoice(choice: CoreOledFontChoice): Promise<void> {
+        CoreOledRuntimePrefs.fontChoice = choice;
+        this.applyFontChoice(choice);
+        await CoreConfig.set('CoreOledFontChoice', choice);
     }
 
     async setHapticLevel(level: CoreOledHapticLevel): Promise<void> {
@@ -621,17 +647,22 @@ export const CoreSettingsHelper = makeSingleton(CoreSettingsHelperProvider);
 
 export type CoreOledHapticLevel = 'off' | 'light' | 'normal' | 'strong';
 export type CoreOledDockStyle = 'glass' | 'oled' | 'classic';
+export type CoreOledFontChoice = 'app' | 'system';
 
 export const CoreOledRuntimePrefs: {
     hapticLevel: CoreOledHapticLevel;
     dockAutoHide: boolean;
+    headerAutoHide: boolean;
     dockStyle: CoreOledDockStyle;
     startTab: string;
+    fontChoice: CoreOledFontChoice;
 } = {
     hapticLevel: 'normal',
     dockAutoHide: true,
+    headerAutoHide: true,
     dockStyle: 'glass',
     startTab: 'courses',
+    fontChoice: 'app',
 };
 
 export function triggerOledHaptic(msOverride?: number): void {

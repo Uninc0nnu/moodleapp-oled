@@ -23,6 +23,7 @@ import {
     CORE_OLED_ACCENT_COLORS,
     CoreOledHapticLevel,
     CoreOledDockStyle,
+    CoreOledFontChoice,
     CoreOledRuntimePrefs,
 } from '../../services/settings-helper';
 import { CoreIframe } from '@static/iframe';
@@ -67,8 +68,10 @@ export default class CoreSettingsGeneralPage {
     selectedAccentColor = 'orange';
     hapticLevel: CoreOledHapticLevel = 'normal';
     dockAutoHide = true;
+    headerAutoHide = true;
     dockStyle: CoreOledDockStyle = 'glass';
     startTab = 'courses';
+    fontChoice: CoreOledFontChoice = 'app';
     isAndroid = false;
     displayIframeHelp = false;
 
@@ -114,8 +117,10 @@ export default class CoreSettingsGeneralPage {
         await CoreSettingsHelper.loadOledPreferences();
         this.hapticLevel = CoreOledRuntimePrefs.hapticLevel;
         this.dockAutoHide = CoreOledRuntimePrefs.dockAutoHide;
+        this.headerAutoHide = CoreOledRuntimePrefs.headerAutoHide;
         this.dockStyle = CoreOledRuntimePrefs.dockStyle;
         this.startTab = CoreOledRuntimePrefs.startTab;
+        this.fontChoice = CoreOledRuntimePrefs.fontChoice;
 
         this.zoomLevels = Object.keys(CoreConstants.CONFIG.zoomlevels).map((value: CoreZoomLevel) =>
             ({
@@ -277,6 +282,14 @@ export default class CoreSettingsGeneralPage {
 
     dockAutoHideChanged(): void {
         CoreSettingsHelper.setDockAutoHide(this.dockAutoHide);
+    }
+
+    headerAutoHideChanged(): void {
+        CoreSettingsHelper.setHeaderAutoHide(this.headerAutoHide);
+    }
+
+    fontChoiceChanged(): void {
+        CoreSettingsHelper.setFontChoice(this.fontChoice);
     }
 
     dockStyleChanged(): void {

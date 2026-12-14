@@ -231,3 +231,15 @@ ion-button {
 ion-content {
     scroll-behavior: smooth;
 }
+
+// Auto-hide header on scroll down for near-fullscreen reading.
+ion-header {
+    transition: transform 0.25s cubic-bezier(0.2, 0.8, 0.2, 1), opacity 0.2s ease;
+    will-change: transform, opacity;
+}
+
+:root.oled-header-hidden ion-header {
+    transform: translate3d(0, -100%, 0);
+    opacity: 0;
+    pointer-events: none;
+}
