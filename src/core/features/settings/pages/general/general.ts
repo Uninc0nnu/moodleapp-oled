@@ -72,10 +72,6 @@ export default class CoreSettingsGeneralPage {
     dockStyle: CoreOledDockStyle = 'glass';
     startTab = 'courses';
     fontChoice: CoreOledFontChoice = 'app';
-    autoOfflineSyncWifi = true;
-    offlineDownloading = false;
-    offlineProgressText = '';
-    lastOfflineSyncLabel = '';
     isAndroid = false;
     displayIframeHelp = false;
 
@@ -125,9 +121,6 @@ export default class CoreSettingsGeneralPage {
         this.dockStyle = CoreOledRuntimePrefs.dockStyle;
         this.startTab = CoreOledRuntimePrefs.startTab;
         this.fontChoice = CoreOledRuntimePrefs.fontChoice;
-        this.autoOfflineSyncWifi = CoreOledRuntimePrefs.autoOfflineSyncWifi;
-        this.offlineDownloading = CoreSettingsHelper.isOfflineSyncInProgress();
-        await this.refreshLastOfflineSyncLabel();
 
         this.zoomLevels = Object.keys(CoreConstants.CONFIG.zoomlevels).map((value: CoreZoomLevel) =>
             ({
@@ -305,53 +298,6 @@ export default class CoreSettingsGeneralPage {
 
     startTabChanged(): void {
         CoreSettingsHelper.setStartTab(this.startTab);
-    }
-
-    autoOfflineSyncWifiChanged(): void {
-        CoreSettingsHelper.setAutoOfflineSyncWifi(this.autoOfflineSyncWifi);
-    }
-
-    protected async refreshLastOfflineSyncLabel(): Promise<void> {
-        const ts = await CoreSettingsHelper.getLastOfflineSyncTime();
-        if (!ts) {
-            this.lastOfflineSyncLabel = 'Télécharge tous tes cours et fichiers en local';
-
-            return;
-        }
-        const date = new Date(ts);
-        this.lastOfflineSyncLabel = `Dernière synchro : ${date.toLocaleDateString('fr-FR')} à ${date.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}`;
-    }
-
-    async downloadAllOffline(): Promise<void> {
-        if (this.offlineDownloading) {
-            return;
-        }
-        this.offlineDownloading = true;
-        this.offlineProgressText = 'Récupération de la liste des cours...';
-
-        try {
-            const result = await CoreSettingsHelper.downloadAllForOffline((progress) => {
-                if (progress.total > 0 && progress.courseName) {
-                    this.offlineProgressText = `${progress.count + 1} / ${progress.total} — ${progress.courseName}`;
-                }
-            });
-
-            if (result.aborted) {
-                this.offlineProgressText = `Annulé (${result.succeeded} / ${result.total} téléchargés)`;
-            } else if (result.total === 0) {
-                this.offlineProgressText = 'Aucun cours à télécharger (vérifie ta connexion)';
-            } else {
-                this.offlineProgressText = `Terminé : ${result.succeeded} / ${result.total} cours prêts hors ligne`;
-            }
-            await this.refreshLastOfflineSyncLabel();
-        } finally {
-            this.offlineDownloading = false;
-        }
-    }
-
-    cancelOfflineDownload(): void {
-        CoreSettingsHelper.cancelOfflineDownload();
-        this.offlineProgressText = 'Annulation en cours...';
     }
 
     /**

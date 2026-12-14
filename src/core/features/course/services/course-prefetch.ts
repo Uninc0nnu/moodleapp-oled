@@ -248,55 +248,6 @@ export class CoreCoursePrefetchService {
     }
 
     /**
-     * Sequentially prefetch all user courses (and their resources/files) for offline access.
-     * Downloads one course at a time to avoid overloading the Moodle server.
-     */
-    async prefetchAllCoursesSequentially(
-        onProgress?: (progress: { count: number; total: number; courseName: string }) => void,
-        shouldAbort?: () => boolean,
-    ): Promise<{ total: number; succeeded: number; failed: number; aborted: boolean }> {
-        const siteId = CoreSites.getCurrentSiteId();
-        if (!siteId) {
-            return { total: 0, succeeded: 0, failed: 0, aborted: false };
-        }
-
-        const courses = await CoreCourses.getUserCourses(false, siteId);
-        const total = courses.length;
-        let succeeded = 0;
-        let failed = 0;
-        let aborted = false;
-
-        for (let i = 0; i < courses.length; i++) {
-            if (shouldAbort?.()) {
-                aborted = true;
-                break;
-            }
-
-            const course = courses[i];
-            const courseName = course.fullname || course.shortname || `Cours #${course.id}`;
-            onProgress?.({ count: i, total, courseName });
-
-            try {
-                const [sections, handlers, menuHandlers] = await Promise.all([
-                    CoreCourse.getSections(course.id, false, true),
-                    CoreCourseOptionsDelegate.getHandlersToDisplay(course, false),
-                    CoreCourseOptionsDelegate.getMenuHandlersToDisplay(course, false),
-                ]);
-
-                await this.prefetchCourse(course, sections, handlers, menuHandlers, siteId);
-                succeeded++;
-            } catch (error) {
-                this.logger.warn(`Offline prefetch failed for course ${course.id}`, error);
-                failed++;
-            }
-        }
-
-        onProgress?.({ count: succeeded + failed, total, courseName: '' });
-
-        return { total, succeeded, failed, aborted };
-    }
-
-    /**
      * Calculate the size to download a section and show a confirm modal if needed.
      *
      * @param courseId Course ID the section belongs to.

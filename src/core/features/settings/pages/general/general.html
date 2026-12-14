@@ -123,26 +123,6 @@
                 <ion-select-option value="messages">Messages</ion-select-option>
             </ion-select>
         </ion-item>
-        <ion-item>
-            <ion-toggle [(ngModel)]="autoOfflineSyncWifi" (ionChange)="autoOfflineSyncWifiChanged()">
-                <p class="item-heading ion-text-wrap">Synchro auto hors ligne (Wi-Fi)</p>
-                <p class="ion-text-wrap">Télécharge les cours en arrière-plan sur Wi-Fi (max 1× / 12h)</p>
-            </ion-toggle>
-        </ion-item>
-        <ion-item class="ion-text-wrap" [button]="!offlineDownloading" (click)="!offlineDownloading && downloadAllOffline()">
-            <ion-label>
-                <p class="item-heading">Tout télécharger hors ligne</p>
-                <p>{{ offlineProgressText || lastOfflineSyncLabel }}</p>
-            </ion-label>
-            @if (offlineDownloading) {
-                <ion-spinner slot="end" />
-                <ion-button slot="end" fill="clear" color="danger" (click)="cancelOfflineDownload(); $event.stopPropagation()">
-                    Annuler
-                </ion-button>
-            } @else {
-                <ion-icon slot="end" name="fas-cloud-arrow-down" aria-hidden="true" />
-            }
-        </ion-item>
         <core-dynamic-component [component]="editorSettingsComponentClass" />
         @if (displayIframeHelp) {
             <ion-item lines="none">

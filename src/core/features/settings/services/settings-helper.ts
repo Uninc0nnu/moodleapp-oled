@@ -492,73 +492,6 @@ export class CoreSettingsHelperProvider {
         CoreOledRuntimePrefs.startTab = await CoreConfig.get<string>('CoreOledStartTab', 'courses');
         CoreOledRuntimePrefs.fontChoice = await CoreConfig.get<CoreOledFontChoice>('CoreOledFontChoice', 'app');
         this.applyFontChoice(CoreOledRuntimePrefs.fontChoice);
-        CoreOledRuntimePrefs.autoOfflineSyncWifi = (await CoreConfig.get<number>('CoreOledAutoOfflineSyncWifi', 1)) === 1;
-    }
-
-    async setAutoOfflineSyncWifi(enabled: boolean): Promise<void> {
-        CoreOledRuntimePrefs.autoOfflineSyncWifi = enabled;
-        await CoreConfig.set('CoreOledAutoOfflineSyncWifi', enabled ? 1 : 0);
-    }
-
-    async getLastOfflineSyncTime(): Promise<number> {
-        return await CoreConfig.get<number>('CoreOledLastOfflineSync', 0);
-    }
-
-    protected offlineSyncInProgress = false;
-    protected offlineSyncAbortRequested = false;
-
-    isOfflineSyncInProgress(): boolean {
-        return this.offlineSyncInProgress;
-    }
-
-    cancelOfflineDownload(): void {
-        if (this.offlineSyncInProgress) {
-            this.offlineSyncAbortRequested = true;
-        }
-    }
-
-    async downloadAllForOffline(
-        onProgress?: (progress: { count: number; total: number; courseName: string }) => void,
-    ): Promise<{ total: number; succeeded: number; failed: number; aborted: boolean }> {
-        if (this.offlineSyncInProgress || !CoreSites.isLoggedIn() || !CoreNetwork.isOnline()) {
-            return { total: 0, succeeded: 0, failed: 0, aborted: false };
-        }
-
-        this.offlineSyncInProgress = true;
-        this.offlineSyncAbortRequested = false;
-
-        try {
-            const { CoreCoursePrefetch } = await import('@features/course/services/course-prefetch');
-            const result = await CoreCoursePrefetch.prefetchAllCoursesSequentially(
-                onProgress,
-                () => this.offlineSyncAbortRequested,
-            );
-            if (!result.aborted && result.total > 0) {
-                await CoreConfig.set('CoreOledLastOfflineSync', Date.now());
-            }
-
-            return result;
-        } finally {
-            this.offlineSyncInProgress = false;
-            this.offlineSyncAbortRequested = false;
-        }
-    }
-
-    async maybeAutoOfflineSync(): Promise<void> {
-        if (!CoreOledRuntimePrefs.autoOfflineSyncWifi || this.offlineSyncInProgress) {
-            return;
-        }
-        if (!CoreSites.isLoggedIn() || !CoreNetwork.isWifi()) {
-            return;
-        }
-
-        const lastSync = await this.getLastOfflineSyncTime();
-        const twelveHoursMs = 12 * 60 * 60 * 1000;
-        if (Date.now() - lastSync < twelveHoursMs) {
-            return;
-        }
-
-        await this.downloadAllForOffline();
     }
 
     async setHeaderAutoHide(enabled: boolean): Promise<void> {
@@ -734,7 +667,6 @@ export const CoreOledRuntimePrefs: {
     dockStyle: CoreOledDockStyle;
     startTab: string;
     fontChoice: CoreOledFontChoice;
-    autoOfflineSyncWifi: boolean;
 } = {
     hapticLevel: 'normal',
     dockAutoHide: true,
@@ -742,7 +674,6 @@ export const CoreOledRuntimePrefs: {
     dockStyle: 'glass',
     startTab: 'courses',
     fontChoice: 'app',
-    autoOfflineSyncWifi: true,
 };
 
 export function triggerOledHaptic(msOverride?: number): void {
