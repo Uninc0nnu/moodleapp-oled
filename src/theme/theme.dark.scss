@@ -246,14 +246,14 @@ ion-content {
 
 :root.dark.oled-header-autohide .ion-page > ion-header ion-toolbar {
     --background: rgba(0, 0, 0, 0.78);
-    backdrop-filter: blur(16px);
-    -webkit-backdrop-filter: blur(16px);
+    backdrop-filter: blur(var(--oled-blur, 18px));
+    -webkit-backdrop-filter: blur(var(--oled-blur, 18px));
 }
 
 :root:not(.dark).oled-header-autohide .ion-page > ion-header ion-toolbar {
     --background: rgba(255, 255, 255, 0.85);
-    backdrop-filter: blur(16px);
-    -webkit-backdrop-filter: blur(16px);
+    backdrop-filter: blur(var(--oled-blur, 18px));
+    -webkit-backdrop-filter: blur(var(--oled-blur, 18px));
 }
 
 :root.oled-header-autohide .ion-page > ion-header + ion-content {
@@ -345,4 +345,60 @@ ion-content {
 :root.oled-font-system h5,
 :root.oled-font-system h6 {
     font-family: var(--ion-font-family) !important;
+}
+
+// Custom card & button border radius.
+ion-card,
+.card {
+    border-radius: var(--oled-radius, 14px) !important;
+}
+
+ion-button {
+    --border-radius: var(--oled-btn-radius, 10px);
+}
+
+ion-searchbar .searchbar-input-container {
+    border-radius: var(--oled-btn-radius, 10px) !important;
+}
+
+// Display density presets.
+:root.oled-density-compact {
+    ion-item {
+        --min-height: 40px;
+        --padding-top: 2px;
+        --padding-bottom: 2px;
+    }
+
+    ion-card {
+        margin-top: 6px;
+        margin-bottom: 6px;
+    }
+
+    ion-card-content {
+        padding-top: 8px;
+        padding-bottom: 8px;
+    }
+}
+
+:root.oled-density-comfortable {
+    ion-item {
+        --min-height: 58px;
+        --padding-top: 8px;
+        --padding-bottom: 8px;
+    }
+
+    ion-card {
+        margin-top: 14px;
+        margin-bottom: 14px;
+    }
+
+    ion-card-content {
+        padding-top: 16px;
+        padding-bottom: 16px;
+    }
+}
+
+// Hide course category badges when disabled in settings.
+:root.oled-hide-category-badges .core-course-category {
+    display: none !important;
 }

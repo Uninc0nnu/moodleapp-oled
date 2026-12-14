@@ -123,6 +123,48 @@
                 <ion-select-option value="messages">Messages</ion-select-option>
             </ion-select>
         </ion-item>
+        <ion-item class="ion-text-wrap">
+            <ion-select [(ngModel)]="cardRadius" (ionChange)="cardRadiusChanged()" interface="action-sheet"
+                [cancelText]="'core.cancel' | translate" [interfaceOptions]="{header: 'Arrondi des cartes et boutons'}">
+                <div slot="label" class="item-heading ion-text-wrap">Arrondi des cartes et boutons</div>
+                <ion-select-option value="small">Discret (8px)</ion-select-option>
+                <ion-select-option value="normal">Normal (14px)</ion-select-option>
+                <ion-select-option value="large">Très arrondi (20px)</ion-select-option>
+            </ion-select>
+        </ion-item>
+        <ion-item class="ion-text-wrap">
+            <ion-select [(ngModel)]="density" (ionChange)="densityChanged()" interface="action-sheet"
+                [cancelText]="'core.cancel' | translate" [interfaceOptions]="{header: 'Densité d\'affichage'}">
+                <div slot="label" class="item-heading ion-text-wrap">Densité d'affichage</div>
+                <ion-select-option value="compact">Compact</ion-select-option>
+                <ion-select-option value="normal">Normal</ion-select-option>
+                <ion-select-option value="comfortable">Aéré</ion-select-option>
+            </ion-select>
+        </ion-item>
+        <ion-item class="ion-text-wrap">
+            <ion-select [(ngModel)]="blurIntensity" (ionChange)="blurIntensityChanged()" interface="action-sheet"
+                [cancelText]="'core.cancel' | translate" [interfaceOptions]="{header: 'Intensité du flou (dock & en-tête)'}">
+                <div slot="label" class="item-heading ion-text-wrap">Intensité du flou</div>
+                <ion-select-option value="light">Léger</ion-select-option>
+                <ion-select-option value="medium">Moyen</ion-select-option>
+                <ion-select-option value="strong">Fort</ion-select-option>
+            </ion-select>
+        </ion-item>
+        <ion-item>
+            <ion-toggle [(ngModel)]="showCategoryBadges" (ionChange)="showCategoryBadgesChanged()">
+                <p class="item-heading ion-text-wrap">Afficher les badges de catégorie</p>
+            </ion-toggle>
+        </ion-item>
+        <ion-item>
+            <ion-toggle [(ngModel)]="swipeTabs" (ionChange)="swipeTabsChanged()">
+                <p class="item-heading ion-text-wrap">Changement d'onglet par swipe</p>
+            </ion-toggle>
+        </ion-item>
+        <ion-item>
+            <ion-toggle [(ngModel)]="scrollToTopButton" (ionChange)="scrollToTopButtonChanged()">
+                <p class="item-heading ion-text-wrap">Bouton « Retour en haut » flottant</p>
+            </ion-toggle>
+        </ion-item>
         <core-dynamic-component [component]="editorSettingsComponentClass" />
         @if (displayIframeHelp) {
             <ion-item lines="none">

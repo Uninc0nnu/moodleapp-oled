@@ -24,6 +24,9 @@ import {
     CoreOledHapticLevel,
     CoreOledDockStyle,
     CoreOledFontChoice,
+    CoreOledCardRadius,
+    CoreOledDensity,
+    CoreOledBlurIntensity,
     CoreOledRuntimePrefs,
 } from '../../services/settings-helper';
 import { CoreIframe } from '@static/iframe';
@@ -72,6 +75,12 @@ export default class CoreSettingsGeneralPage {
     dockStyle: CoreOledDockStyle = 'glass';
     startTab = 'courses';
     fontChoice: CoreOledFontChoice = 'app';
+    cardRadius: CoreOledCardRadius = 'normal';
+    density: CoreOledDensity = 'normal';
+    blurIntensity: CoreOledBlurIntensity = 'medium';
+    showCategoryBadges = true;
+    swipeTabs = true;
+    scrollToTopButton = true;
     isAndroid = false;
     displayIframeHelp = false;
 
@@ -121,6 +130,12 @@ export default class CoreSettingsGeneralPage {
         this.dockStyle = CoreOledRuntimePrefs.dockStyle;
         this.startTab = CoreOledRuntimePrefs.startTab;
         this.fontChoice = CoreOledRuntimePrefs.fontChoice;
+        this.cardRadius = CoreOledRuntimePrefs.cardRadius;
+        this.density = CoreOledRuntimePrefs.density;
+        this.blurIntensity = CoreOledRuntimePrefs.blurIntensity;
+        this.showCategoryBadges = CoreOledRuntimePrefs.showCategoryBadges;
+        this.swipeTabs = CoreOledRuntimePrefs.swipeTabs;
+        this.scrollToTopButton = CoreOledRuntimePrefs.scrollToTopButton;
 
         this.zoomLevels = Object.keys(CoreConstants.CONFIG.zoomlevels).map((value: CoreZoomLevel) =>
             ({
@@ -298,6 +313,30 @@ export default class CoreSettingsGeneralPage {
 
     startTabChanged(): void {
         CoreSettingsHelper.setStartTab(this.startTab);
+    }
+
+    cardRadiusChanged(): void {
+        CoreSettingsHelper.setCardRadius(this.cardRadius);
+    }
+
+    densityChanged(): void {
+        CoreSettingsHelper.setDensity(this.density);
+    }
+
+    blurIntensityChanged(): void {
+        CoreSettingsHelper.setBlurIntensity(this.blurIntensity);
+    }
+
+    showCategoryBadgesChanged(): void {
+        CoreSettingsHelper.setShowCategoryBadges(this.showCategoryBadges);
+    }
+
+    swipeTabsChanged(): void {
+        CoreSettingsHelper.setSwipeTabs(this.swipeTabs);
+    }
+
+    scrollToTopButtonChanged(): void {
+        CoreSettingsHelper.setScrollToTopButton(this.scrollToTopButton);
     }
 
     /**

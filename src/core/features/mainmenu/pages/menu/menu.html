@@ -49,6 +49,11 @@
         </ion-tab-button>
     </ion-tab-bar>
 </ion-tabs>
+@if (showScrollToTop()) {
+    <button type="button" class="oled-scroll-top-btn" (click)="scrollToTop()" aria-label="Retour en haut">
+        <ion-icon name="chevron-up" aria-hidden="true" />
+    </button>
+}
 <div class="core-network-message" [hidden]="!showTabs">
     <div class="core-online-message">
         {{ "core.youreonline" | translate }}

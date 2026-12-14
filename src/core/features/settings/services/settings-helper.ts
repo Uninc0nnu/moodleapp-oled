@@ -492,6 +492,82 @@ export class CoreSettingsHelperProvider {
         CoreOledRuntimePrefs.startTab = await CoreConfig.get<string>('CoreOledStartTab', 'courses');
         CoreOledRuntimePrefs.fontChoice = await CoreConfig.get<CoreOledFontChoice>('CoreOledFontChoice', 'app');
         this.applyFontChoice(CoreOledRuntimePrefs.fontChoice);
+        CoreOledRuntimePrefs.cardRadius = await CoreConfig.get<CoreOledCardRadius>('CoreOledCardRadius', 'normal');
+        this.applyCardRadius(CoreOledRuntimePrefs.cardRadius);
+        CoreOledRuntimePrefs.density = await CoreConfig.get<CoreOledDensity>('CoreOledDensity', 'normal');
+        this.applyDensity(CoreOledRuntimePrefs.density);
+        CoreOledRuntimePrefs.blurIntensity = await CoreConfig.get<CoreOledBlurIntensity>('CoreOledBlurIntensity', 'medium');
+        this.applyBlurIntensity(CoreOledRuntimePrefs.blurIntensity);
+        CoreOledRuntimePrefs.showCategoryBadges = (await CoreConfig.get<number>('CoreOledShowCategoryBadges', 1)) === 1;
+        this.applyShowCategoryBadges(CoreOledRuntimePrefs.showCategoryBadges);
+        CoreOledRuntimePrefs.swipeTabs = (await CoreConfig.get<number>('CoreOledSwipeTabs', 1)) === 1;
+        CoreOledRuntimePrefs.scrollToTopButton = (await CoreConfig.get<number>('CoreOledScrollToTopButton', 1)) === 1;
+    }
+
+    applyCardRadius(radius: CoreOledCardRadius): void {
+        const root = document.documentElement.style;
+        const map: Record<CoreOledCardRadius, { card: string; btn: string }> = {
+            small: { card: '8px', btn: '6px' },
+            normal: { card: '14px', btn: '10px' },
+            large: { card: '20px', btn: '16px' },
+        };
+        const cfg = map[radius] || map.normal;
+        root.setProperty('--oled-radius', cfg.card);
+        root.setProperty('--oled-btn-radius', cfg.btn);
+        root.setProperty('--core-card-radius', cfg.card);
+    }
+
+    async setCardRadius(radius: CoreOledCardRadius): Promise<void> {
+        CoreOledRuntimePrefs.cardRadius = radius;
+        this.applyCardRadius(radius);
+        await CoreConfig.set('CoreOledCardRadius', radius);
+    }
+
+    applyDensity(density: CoreOledDensity): void {
+        const cls = document.documentElement.classList;
+        cls.toggle('oled-density-compact', density === 'compact');
+        cls.toggle('oled-density-comfortable', density === 'comfortable');
+    }
+
+    async setDensity(density: CoreOledDensity): Promise<void> {
+        CoreOledRuntimePrefs.density = density;
+        this.applyDensity(density);
+        await CoreConfig.set('CoreOledDensity', density);
+    }
+
+    applyBlurIntensity(blur: CoreOledBlurIntensity): void {
+        const map: Record<CoreOledBlurIntensity, string> = {
+            light: '8px',
+            medium: '18px',
+            strong: '30px',
+        };
+        document.documentElement.style.setProperty('--oled-blur', map[blur] || map.medium);
+    }
+
+    async setBlurIntensity(blur: CoreOledBlurIntensity): Promise<void> {
+        CoreOledRuntimePrefs.blurIntensity = blur;
+        this.applyBlurIntensity(blur);
+        await CoreConfig.set('CoreOledBlurIntensity', blur);
+    }
+
+    applyShowCategoryBadges(show: boolean): void {
+        document.documentElement.classList.toggle('oled-hide-category-badges', !show);
+    }
+
+    async setShowCategoryBadges(show: boolean): Promise<void> {
+        CoreOledRuntimePrefs.showCategoryBadges = show;
+        this.applyShowCategoryBadges(show);
+        await CoreConfig.set('CoreOledShowCategoryBadges', show ? 1 : 0);
+    }
+
+    async setSwipeTabs(enabled: boolean): Promise<void> {
+        CoreOledRuntimePrefs.swipeTabs = enabled;
+        await CoreConfig.set('CoreOledSwipeTabs', enabled ? 1 : 0);
+    }
+
+    async setScrollToTopButton(enabled: boolean): Promise<void> {
+        CoreOledRuntimePrefs.scrollToTopButton = enabled;
+        await CoreConfig.set('CoreOledScrollToTopButton', enabled ? 1 : 0);
     }
 
     async setHeaderAutoHide(enabled: boolean): Promise<void> {
@@ -659,6 +735,9 @@ export const CoreSettingsHelper = makeSingleton(CoreSettingsHelperProvider);
 export type CoreOledHapticLevel = 'off' | 'light' | 'normal' | 'strong';
 export type CoreOledDockStyle = 'glass' | 'oled' | 'classic';
 export type CoreOledFontChoice = 'app' | 'system';
+export type CoreOledCardRadius = 'small' | 'normal' | 'large';
+export type CoreOledDensity = 'compact' | 'normal' | 'comfortable';
+export type CoreOledBlurIntensity = 'light' | 'medium' | 'strong';
 
 export const CoreOledRuntimePrefs: {
     hapticLevel: CoreOledHapticLevel;
@@ -667,6 +746,12 @@ export const CoreOledRuntimePrefs: {
     dockStyle: CoreOledDockStyle;
     startTab: string;
     fontChoice: CoreOledFontChoice;
+    cardRadius: CoreOledCardRadius;
+    density: CoreOledDensity;
+    blurIntensity: CoreOledBlurIntensity;
+    showCategoryBadges: boolean;
+    swipeTabs: boolean;
+    scrollToTopButton: boolean;
 } = {
     hapticLevel: 'normal',
     dockAutoHide: true,
@@ -674,6 +759,12 @@ export const CoreOledRuntimePrefs: {
     dockStyle: 'glass',
     startTab: 'courses',
     fontChoice: 'app',
+    cardRadius: 'normal',
+    density: 'normal',
+    blurIntensity: 'medium',
+    showCategoryBadges: true,
+    swipeTabs: true,
+    scrollToTopButton: true,
 };
 
 export function triggerOledHaptic(msOverride?: number): void {

@@ -119,6 +119,7 @@ export default class CoreMainMenuPage implements OnInit, OnDestroy {
             .subscribe(() => {
                 this.isMainScreen.set(!this.mainTabs().outlet?.canGoBack());
                 this.dockHidden.set(false);
+                this.showScrollToTop.set(false);
                 document.documentElement.classList.remove('oled-header-hidden');
                 this.lastScrollTop = 0;
                 setTimeout(() => this.enableIonScrollEvents(), 200);
@@ -223,9 +224,60 @@ export default class CoreMainMenuPage implements OnInit, OnDestroy {
                 document.documentElement.classList.remove('oled-header-hidden');
             }
             this.lastScrollTop = top;
+            this.activeScrollContent = ev.target as (HTMLElement & { scrollToTop?: (duration?: number) => Promise<void> }) | null;
+            this.showScrollToTop.set(CoreOledRuntimePrefs.scrollToTopButton && top > 400);
         };
         this.hostElement.addEventListener('ionScroll', this.scrollListener, { passive: true, capture: true });
         setTimeout(() => this.enableIonScrollEvents(), 400);
+
+        // Horizontal swipe anywhere on screen to switch between dock tabs.
+        this.hostElement.addEventListener('touchstart', (ev: TouchEvent) => {
+            if (!CoreOledRuntimePrefs.swipeTabs || ev.touches.length !== 1) {
+                this.swipeStart = undefined;
+
+                return;
+            }
+            const target = ev.target as HTMLElement | null;
+            if (target?.closest('ion-tab-bar, input, textarea, ion-range, ion-reorder, swiper-container, .swiper')) {
+                this.swipeStart = undefined;
+
+                return;
+            }
+            this.swipeStart = {
+                x: ev.touches[0].clientX,
+                y: ev.touches[0].clientY,
+                time: Date.now(),
+            };
+        }, { passive: true });
+
+        this.hostElement.addEventListener('touchend', (ev: TouchEvent) => {
+            if (!this.swipeStart || !CoreOledRuntimePrefs.swipeTabs || ev.changedTouches.length !== 1) {
+                this.swipeStart = undefined;
+
+                return;
+            }
+            const touch = ev.changedTouches[0];
+            const dx = touch.clientX - this.swipeStart.x;
+            const dy = touch.clientY - this.swipeStart.y;
+            const dt = Date.now() - this.swipeStart.time;
+            this.swipeStart = undefined;
+
+            if (dt > 500 || Math.abs(dx) < 70 || Math.abs(dx) < Math.abs(dy) * 1.8) {
+                return;
+            }
+
+            const visiblePages = [...this.tabs.filter((t) => !t.hide).map((t) => t.page), this.morePageName];
+            const currentIndex = this.selectedTab ? visiblePages.indexOf(this.selectedTab) : -1;
+            if (currentIndex === -1) {
+                return;
+            }
+
+            const nextIndex = dx < 0 ? currentIndex + 1 : currentIndex - 1;
+            if (nextIndex >= 0 && nextIndex < visiblePages.length) {
+                triggerOledHaptic(10);
+                this.mainTabs().select(visiblePages[nextIndex]);
+            }
+        }, { passive: true });
 
         // Global haptic feedback on interactive button/item taps across the app.
         CoreSettingsHelper.loadOledPreferences();
@@ -274,6 +326,20 @@ export default class CoreMainMenuPage implements OnInit, OnDestroy {
 
     onDockTouchEnd(): void {
         this.lastScrubbedTab = undefined;
+    }
+
+    readonly showScrollToTop = signal(false);
+    protected activeScrollContent: (HTMLElement & { scrollToTop?: (duration?: number) => Promise<void> }) | null = null;
+    protected swipeStart?: { x: number; y: number; time: number };
+
+    async scrollToTop(): Promise<void> {
+        triggerOledHaptic(12);
+        if (this.activeScrollContent?.scrollToTop) {
+            await this.activeScrollContent.scrollToTop(300);
+        }
+        this.dockHidden.set(false);
+        this.showScrollToTop.set(false);
+        document.documentElement.classList.remove('oled-header-hidden');
     }
 
     /**
