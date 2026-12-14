@@ -26,7 +26,7 @@ import { MAIN_MENU_MORE_PAGE_NAME } from './constants';
  */
 function buildRoutes(injector: Injector): Routes {
     return buildTabMainRoutes(injector, {
-        loadComponent: () => import('@features/mainmenu/pages/more/more'),
+        loadComponent: () => import('@features/settings/pages/index/index'),
         data: {
             mainMenuTabRoot: MAIN_MENU_MORE_PAGE_NAME,
         },
