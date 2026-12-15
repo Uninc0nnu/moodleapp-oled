@@ -22,7 +22,7 @@ jobs:
 
     steps:
       - name: Checkout oled-custom
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           fetch-depth: ${{ (inputs.sync_upstream == true || github.event_name == 'schedule') && 0 || 30 }}
 
@@ -40,13 +40,13 @@ jobs:
           }
 
       - name: Setup Node.js 24
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
           node-version: "24"
           cache: "npm"
 
       - name: Setup JDK 17
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v6
         with:
           distribution: "temurin"
           java-version: "17"
@@ -64,7 +64,7 @@ jobs:
           fi
 
       - name: Setup Gradle
-        uses: gradle/actions/setup-gradle@v4
+        uses: gradle/actions/setup-gradle@v6
         with:
           gradle-version: "8.13"
 
@@ -91,7 +91,7 @@ jobs:
 
       - name: Cache node_modules
         id: cache-node-modules
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: node_modules
           key: node-modules-${{ runner.os }}-node24-${{ hashFiles('package-lock.json') }}
@@ -101,7 +101,7 @@ jobs:
         run: npm install --no-audit --no-fund
 
       - name: Cache Angular build cache
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: .angular/cache
           key: angular-cache-${{ runner.os }}-${{ hashFiles('package-lock.json') }}-${{ github.sha }}
@@ -201,13 +201,13 @@ jobs:
           } >> "$GITHUB_OUTPUT"
 
       - name: Upload APK artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: moodle-oled-${{ steps.meta.outputs.tag }}
           path: moodle-oled.apk
 
       - name: Publish GitHub Release (Obtainium-compatible)
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@v3
         with:
           tag_name: ${{ steps.meta.outputs.tag }}
           name: "Moodle OLED ${{ steps.meta.outputs.version }} (${{ steps.meta.outputs.tag }})"
