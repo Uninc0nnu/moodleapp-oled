@@ -611,7 +611,7 @@ export class CoreCustomURLSchemesProvider {
             return false;
         }
 
-        return url.includes(`${CoreConstants.CONFIG.customurlscheme}://`);
+        return url.includes(`${CoreConstants.CONFIG.customurlscheme}://`) || url.includes('moodlemobile://');
     }
 
     /**
@@ -625,7 +625,7 @@ export class CoreCustomURLSchemesProvider {
             return false;
         }
 
-        return url.includes(`${CoreConstants.CONFIG.customurlscheme}://link=`);
+        return url.includes(`${CoreConstants.CONFIG.customurlscheme}://link=`) || url.includes('moodlemobile://link=');
     }
 
     /**
@@ -639,7 +639,7 @@ export class CoreCustomURLSchemesProvider {
             return false;
         }
 
-        return url.includes(`${CoreConstants.CONFIG.customurlscheme}://token=`);
+        return url.includes(`${CoreConstants.CONFIG.customurlscheme}://token=`) || url.includes('moodlemobile://token=');
     }
 
     /**
@@ -649,7 +649,9 @@ export class CoreCustomURLSchemesProvider {
      * @returns URL without scheme.
      */
     removeCustomURLScheme(url: string): string {
-        return url.replace(`${CoreConstants.CONFIG.customurlscheme}://`, '');
+        return url
+            .replace(`${CoreConstants.CONFIG.customurlscheme}://`, '')
+            .replace('moodlemobile://', '');
     }
 
     /**
@@ -659,7 +661,9 @@ export class CoreCustomURLSchemesProvider {
      * @returns URL without scheme and prefix.
      */
     removeCustomURLLinkScheme(url: string): string {
-        return url.replace(`${CoreConstants.CONFIG.customurlscheme}://link=`, '');
+        return url
+            .replace(`${CoreConstants.CONFIG.customurlscheme}://link=`, '')
+            .replace('moodlemobile://link=', '');
     }
 
     /**
@@ -669,7 +673,9 @@ export class CoreCustomURLSchemesProvider {
      * @returns URL without scheme and prefix.
      */
     removeCustomURLTokenScheme(url: string): string {
-        return url.replace(`${CoreConstants.CONFIG.customurlscheme}://token=`, '');
+        return url
+            .replace(`${CoreConstants.CONFIG.customurlscheme}://token=`, '')
+            .replace('moodlemobile://token=', '');
     }
 
     /**

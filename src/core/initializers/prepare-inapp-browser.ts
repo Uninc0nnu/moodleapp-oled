@@ -80,6 +80,41 @@ export default function(): void {
         }
     });
 
+    // If launch.php renders an intermediate HTML page (e.g. a button link instead of an immediate HTTP redirect),
+    // extract any custom-scheme token URL from the DOM automatically so the user doesn't stay stuck.
+    CoreEvents.on(CoreEvents.IAB_LOAD_STOP, async (event) => {
+        if (!event.url?.includes('/admin/tool/mobile/launch.php')) {
+            return;
+        }
+        const iab = CoreOpener.getInAppBrowserInstance();
+        if (!iab) {
+            return;
+        }
+        try {
+            const results = await iab.executeScript({
+                code: `(() => {
+                    const a = document.querySelector('a[href*="://token="], a#launchapp[href*="://"]');
+                    if (a && a.href) return a.href;
+                    const meta = document.querySelector('meta[http-equiv="refresh"]');
+                    if (meta && meta.content) {
+                        const m = meta.content.match(/url=([^;]+)/i);
+                        if (m && m[1].includes('://token=')) return m[1].trim();
+                    }
+                    return null;
+                })()`,
+            });
+            const foundUrl = Array.isArray(results) ? results[0] : undefined;
+            if (typeof foundUrl === 'string' && CoreCustomURLSchemes.isCustomURL(foundUrl)) {
+                CoreCustomURLSchemes.handleCustomURL(foundUrl).catch((error) => {
+                    CoreCustomURLSchemes.treatHandleCustomURLError(error, foundUrl, 'InAppBrowserDOM');
+                });
+                CoreOpener.closeInAppBrowser();
+            }
+        } catch {
+            // Ignore script injection errors on non-HTML responses.
+        }
+    });
+
     // Check InAppBrowser closed.
     CoreEvents.on(CoreEvents.IAB_EXIT, () => {
         lastInAppUrl = null;

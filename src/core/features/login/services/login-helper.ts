@@ -418,9 +418,8 @@ export class CoreLoginHelperProvider {
      * @param code Code to check.
      * @returns True if embedded browser, false otherwise.
      */
-    isSSOEmbeddedBrowser(_code: TypeOfLogin): boolean {
-        // Always use external browser so SSO/CAS (e.g. auth.id.sorbonne-universite.fr) reliably returns via custom URL scheme.
-        return false;
+    isSSOEmbeddedBrowser(code: TypeOfLogin): boolean {
+        return code === TypeOfLogin.EMBEDDED;
     }
 
     /**
@@ -500,7 +499,7 @@ export class CoreLoginHelperProvider {
 
             this.logger.debug('openBrowserForSSOLogin loginUrl:', loginUrl);
 
-            if (this.isSSOEmbeddedBrowser(typeOfLogin)) {
+            if (this.isSSOEmbeddedBrowser(typeOfLogin) && !options?.forceExternalBrowser) {
                 CoreOpener.openInApp(loginUrl, {
                     clearsessioncache: 'yes', // Clear the session cache to allow for multiple logins.
                     closebuttoncaption: Translate.instant('core.login.cancel'),
@@ -1412,6 +1411,83 @@ export class CoreLoginHelperProvider {
         return CoreText.parseJSON<Record<string, number>>(passwordResetsJson, {});
     }
 
+    /**
+     * Prompt user to paste a Moodle token URL (moodlemobile://token=...) or raw 32-char token.
+     */
+    async promptConnectWithToken(defaultSiteUrl?: string, redirectData?: CoreRedirectPayload): Promise<void> {
+        const initialUrl = (defaultSiteUrl || '').trim() || 'https://moodle-sciences-26.sorbonne-universite.fr';
+        const alert = await CoreAlerts.show({
+            header: 'Connexion par jeton',
+            message: 'Colle le lien moodlemobile://token=... ou le jeton (32 car.) :',
+            inputs: [
+                {
+                    name: 'siteUrl',
+                    type: 'url',
+                    value: initialUrl,
+                    placeholder: 'https://moodle-sciences-26.sorbonne-universite.fr',
+                },
+                {
+                    name: 'tokenInput',
+                    type: 'text',
+                    placeholder: 'moodlemobile://token=... ou jeton',
+                },
+            ],
+            buttons: [
+                { text: Translate.instant('core.cancel'), role: 'cancel' },
+                {
+                    text: Translate.instant('core.login.connect'),
+                    handler: (data: { siteUrl?: string; tokenInput?: string }) => {
+                        this.processPastedToken(data.siteUrl || initialUrl, data.tokenInput || '', redirectData);
+                    },
+                },
+            ],
+        });
+        await alert.present();
+    }
+
+    protected async processPastedToken(rawUrl: string, rawToken: string, redirectData?: CoreRedirectPayload): Promise<void> {
+        const siteUrl = rawUrl.trim().replace(/\/+$/, '');
+        let token = rawToken.trim();
+        let privateToken: string | undefined;
+        if (!siteUrl || !token) {
+            return;
+        }
+
+        const decodeTokenPayload = (payload: string): boolean => {
+            try {
+                const decoded = atob(decodeURIComponent(payload).replace(/\/?#?\/?$/, ''));
+                const parts = decoded.split(':::');
+                if (parts.length >= 2 && parts[1]) {
+                    token = parts[1];
+                    privateToken = parts[2] || undefined;
+
+                    return true;
+                }
+            } catch {
+                // Not base64 payload.
+            }
+
+            return false;
+        };
+
+        const b64Match = token.match(/token=([A-Za-z0-9+/=%_-]+)/);
+        if (b64Match && !/^[0-9a-f]{32}$/i.test(b64Match[1])) {
+            decodeTokenPayload(b64Match[1]);
+        } else if (!/^[0-9a-f]{32}$/i.test(token)) {
+            decodeTokenPayload(token);
+        }
+
+        const modal = await CoreLoadings.show('core.sending', true);
+        try {
+            await CoreSites.newSite(siteUrl, token, privateToken);
+            await CoreNavigator.navigateToSiteHome({ params: redirectData });
+        } catch (error) {
+            CoreAlerts.showError(error, { default: 'Jeton invalide ou expiré' });
+        } finally {
+            modal.dismiss();
+        }
+    }
+
 }
 export const CoreLoginHelper = makeSingleton(CoreLoginHelperProvider);
 
@@ -1491,6 +1567,10 @@ export type CoreLoginSSOLoginOptions = {
      * Site id used to resolve reconnect identity data. If not set, no user id or signature will be added.
      */
     siteId?: string;
+    /**
+     * Force opening the external system browser instead of the in-app WebView.
+     */
+    forceExternalBrowser?: boolean;
 };
 
 /**
