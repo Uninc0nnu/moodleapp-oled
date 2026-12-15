@@ -24,7 +24,7 @@ jobs:
       - name: Checkout oled-custom
         uses: actions/checkout@v4
         with:
-          fetch-depth: 0
+          fetch-depth: ${{ (inputs.sync_upstream == true || github.event_name == 'schedule') && 0 || 30 }}
 
       - name: Optional rebase onto upstream moodlehq/moodleapp
         if: ${{ inputs.sync_upstream == true || github.event_name == 'schedule' }}
@@ -51,20 +51,31 @@ jobs:
           distribution: "temurin"
           java-version: "17"
 
-      - name: Install Android SDK platforms & build-tools
+      - name: Install missing Android SDK platforms & build-tools
         run: |
           SDKMGR="$(command -v sdkmanager || ls -d "$ANDROID_HOME"/cmdline-tools/*/bin/sdkmanager | head -n 1)"
-          yes | "$SDKMGR" --licenses >/dev/null || true
-          "$SDKMGR" "platform-tools" "platforms;android-36" "platforms;android-37.0" "build-tools;36.0.0"
+          MISSING=()
+          [ -d "$ANDROID_HOME/platforms/android-36" ] || MISSING+=("platforms;android-36")
+          [ -d "$ANDROID_HOME/platforms/android-37.0" ] || MISSING+=("platforms;android-37.0")
+          [ -d "$ANDROID_HOME/build-tools/36.0.0" ] || MISSING+=("build-tools;36.0.0")
+          if [ ${#MISSING[@]} -gt 0 ]; then
+            yes | "$SDKMGR" --licenses >/dev/null || true
+            "$SDKMGR" "platform-tools" "${MISSING[@]}"
+          fi
 
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: "8.13"
 
-      - name: Add Google Maven Central mirror (avoid GitHub runner 429)
+      - name: Configure Gradle cache, parallelism & Google Maven mirror
         run: |
           mkdir -p ~/.gradle/init.d
+          cat <<'EOF' >> ~/.gradle/gradle.properties
+          org.gradle.parallel=true
+          org.gradle.caching=true
+          org.gradle.jvmargs=-Xmx4096m -XX:+HeapDumpOnOutOfMemoryError
+          EOF
           cat <<'EOF' > ~/.gradle/init.d/maven-mirror.gradle
           allprojects {
             buildscript {
@@ -78,8 +89,25 @@ jobs:
           }
           EOF
 
+      - name: Cache node_modules
+        id: cache-node-modules
+        uses: actions/cache@v4
+        with:
+          path: node_modules
+          key: node-modules-${{ runner.os }}-node24-${{ hashFiles('package-lock.json') }}
+
       - name: Install npm dependencies
+        if: steps.cache-node-modules.outputs.cache-hit != 'true'
         run: npm install --no-audit --no-fund
+
+      - name: Cache Angular build cache
+        uses: actions/cache@v4
+        with:
+          path: .angular/cache
+          key: angular-cache-${{ runner.os }}-${{ hashFiles('package-lock.json') }}-${{ github.sha }}
+          restore-keys: |
+            angular-cache-${{ runner.os }}-${{ hashFiles('package-lock.json') }}-
+            angular-cache-${{ runner.os }}-
 
       - name: Fetch French langpack (fr.json)
         run: |
