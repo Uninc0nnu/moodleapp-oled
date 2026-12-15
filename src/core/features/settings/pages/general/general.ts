@@ -339,6 +339,169 @@ export default class CoreSettingsGeneralPage {
         CoreSettingsHelper.setScrollToTopButton(this.scrollToTopButton);
     }
 
+    async exportBackup(): Promise<void> {
+        try {
+            const json = await CoreSettingsHelper.exportBackupJson();
+            const dateStr = new Date().toISOString().slice(0, 10).replace(/-/g, '');
+            const filename = `moodle-oled-backup-${dateStr}.json`;
+
+            let shared = false;
+            const nav = navigator as Navigator & {
+                share?: (data: { title?: string; text?: string; files?: File[] }) => Promise<void>;
+                canShare?: (data: { files?: File[] }) => boolean;
+            };
+
+            if (typeof nav.share === 'function') {
+                try {
+                    const file = new File([json], filename, { type: 'application/json' });
+                    if (typeof nav.canShare === 'function' && nav.canShare({ files: [file] })) {
+                        await nav.share({ title: 'Sauvegarde Moodle OLED', files: [file] });
+                        shared = true;
+                    }
+                } catch {
+                    // User cancelled share or file share unsupported; fallback below.
+                }
+            }
+
+            if (!shared) {
+                // Trigger file download + copy to clipboard for maximum reliability on Android WebView.
+                try {
+                    const blob = new Blob([json], { type: 'application/json' });
+                    const url = URL.createObjectURL(blob);
+                    const a = document.createElement('a');
+                    a.href = url;
+                    a.download = filename;
+                    document.body.appendChild(a);
+                    a.click();
+                    a.remove();
+                    setTimeout(() => URL.revokeObjectURL(url), 1000);
+                } catch {
+                    // Ignore blob download failure.
+                }
+
+                let copied = false;
+                try {
+                    if (navigator.clipboard?.writeText) {
+                        await navigator.clipboard.writeText(json);
+                        copied = true;
+                    }
+                } catch {
+                    // Clipboard may require focus.
+                }
+
+                await CoreAlerts.show({
+                    header: 'Sauvegarde prête',
+                    message: copied
+                        ? `Fichier « ${filename} » exporté et JSON copié dans le presse-papiers.`
+                        : `Fichier « ${filename} » exporté.`,
+                    buttons: ['OK'],
+                });
+            }
+        } catch (error) {
+            CoreAlerts.showError(error, { default: 'Erreur lors de l\'export de la sauvegarde.' });
+        }
+    }
+
+    async promptImportBackup(fileInput: HTMLInputElement): Promise<void> {
+        const alert = await CoreAlerts.show({
+            header: 'Importer une sauvegarde',
+            message: 'Choisis comment importer tes réglages et ton emploi du temps :',
+            buttons: [
+                { text: Translate.instant('core.cancel'), role: 'cancel' },
+                {
+                    text: 'Fichier .json',
+                    handler: () => {
+                        fileInput.click();
+                    },
+                },
+                {
+                    text: 'Coller le JSON',
+                    handler: () => {
+                        this.promptPasteBackupJson();
+                    },
+                },
+            ],
+        });
+        await alert.present();
+    }
+
+    protected async promptPasteBackupJson(): Promise<void> {
+        const alert = await CoreAlerts.show({
+            header: 'Coller la sauvegarde JSON',
+            inputs: [
+                {
+                    name: 'jsonText',
+                    type: 'textarea',
+                    placeholder: '{"app":"moodle-oled",...}',
+                },
+            ],
+            buttons: [
+                { text: Translate.instant('core.cancel'), role: 'cancel' },
+                {
+                    text: 'Importer',
+                    handler: (data: { jsonText?: string }) => {
+                        if (data.jsonText?.trim()) {
+                            this.applyImportedBackup(data.jsonText.trim());
+                        }
+                    },
+                },
+            ],
+        });
+        await alert.present();
+    }
+
+    async onBackupFileSelected(event: Event): Promise<void> {
+        const input = event.target as HTMLInputElement | null;
+        const file = input?.files?.[0];
+        if (!file) {
+            return;
+        }
+        try {
+            const text = await file.text();
+            await this.applyImportedBackup(text);
+        } finally {
+            if (input) {
+                input.value = '';
+            }
+        }
+    }
+
+    protected async applyImportedBackup(rawJson: string): Promise<void> {
+        try {
+            const res = await CoreSettingsHelper.importBackupJson(rawJson);
+            // Refresh UI controls immediately.
+            this.selectedAccentColor = await CoreSettingsHelper.getAccentColor();
+            this.hapticLevel = CoreOledRuntimePrefs.hapticLevel;
+            this.dockAutoHide = CoreOledRuntimePrefs.dockAutoHide;
+            this.headerAutoHide = CoreOledRuntimePrefs.headerAutoHide;
+            this.dockStyle = CoreOledRuntimePrefs.dockStyle;
+            this.startTab = CoreOledRuntimePrefs.startTab;
+            this.fontChoice = CoreOledRuntimePrefs.fontChoice;
+            this.cardRadius = CoreOledRuntimePrefs.cardRadius;
+            this.density = CoreOledRuntimePrefs.density;
+            this.blurIntensity = CoreOledRuntimePrefs.blurIntensity;
+            this.showCategoryBadges = CoreOledRuntimePrefs.showCategoryBadges;
+            this.swipeTabs = CoreOledRuntimePrefs.swipeTabs;
+            this.scrollToTopButton = CoreOledRuntimePrefs.scrollToTopButton;
+
+            const parts: string[] = [];
+            if (res.settingsRestored > 0) {
+                parts.push(`${res.settingsRestored} réglage(s)`);
+            }
+            if (res.timetableRestored) {
+                parts.push('emploi du temps');
+            }
+
+            await CoreAlerts.show({
+                header: 'Sauvegarde importée',
+                message: parts.length ? `Restauré : ${parts.join(' + ')}.` : 'Import terminé.',
+                buttons: ['OK'],
+            });
+        } catch (error) {
+            CoreAlerts.showError(error, { default: 'Impossible de lire cette sauvegarde JSON.' });
+        }
+    }
+
     /**
      * Called when the debug display setting is enabled or disabled.
      *

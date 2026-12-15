@@ -165,6 +165,21 @@
                 <p class="item-heading ion-text-wrap">Bouton « Retour en haut » flottant</p>
             </ion-toggle>
         </ion-item>
+        <ion-item class="ion-text-wrap" button (click)="exportBackup()">
+            <ion-label>
+                <p class="item-heading">Exporter réglages & EDT (JSON)</p>
+                <p>Sauvegarder ou partager ta configuration et ton emploi du temps</p>
+            </ion-label>
+            <ion-icon slot="end" name="fas-file-export" aria-hidden="true" />
+        </ion-item>
+        <ion-item class="ion-text-wrap" button (click)="promptImportBackup(backupFileInput)">
+            <ion-label>
+                <p class="item-heading">Importer réglages & EDT (JSON)</p>
+                <p>Restaurer depuis un fichier .json ou le presse-papiers</p>
+            </ion-label>
+            <ion-icon slot="end" name="fas-file-import" aria-hidden="true" />
+        </ion-item>
+        <input #backupFileInput type="file" accept="application/json,.json" hidden (change)="onBackupFileSelected($event)" />
         <core-dynamic-component [component]="editorSettingsComponentClass" />
         @if (displayIframeHelp) {
             <ion-item lines="none">

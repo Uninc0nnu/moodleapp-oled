@@ -624,6 +624,198 @@ export class CoreSettingsHelperProvider {
     }
 
     /**
+     * Export OLED settings and S1/S2 timetable data as a JSON string.
+     */
+    async exportBackupJson(): Promise<string> {
+        const [
+            accentColor,
+            colorScheme,
+            hapticLevel,
+            dockAutoHide,
+            headerAutoHide,
+            dockStyle,
+            startTab,
+            fontChoice,
+            cardRadius,
+            density,
+            blurIntensity,
+            showCategoryBadges,
+            swipeTabs,
+            scrollToTopButton,
+            timetableS1,
+            timetableS2,
+            groupS1,
+            groupS2,
+        ] = await Promise.all([
+            CoreConfig.get<string>('CoreOledAccentColor', 'orange'),
+            CoreConfig.get<string>(CoreConfigSettingKey.COLOR_SCHEME, ''),
+            CoreConfig.get<CoreOledHapticLevel>('CoreOledHapticLevel', 'normal'),
+            CoreConfig.get<number>('CoreOledDockAutoHide', 1),
+            CoreConfig.get<number>('CoreOledHeaderAutoHide', 1),
+            CoreConfig.get<CoreOledDockStyle>('CoreOledDockStyle', 'glass'),
+            CoreConfig.get<string>('CoreOledStartTab', 'courses'),
+            CoreConfig.get<CoreOledFontChoice>('CoreOledFontChoice', 'app'),
+            CoreConfig.get<CoreOledCardRadius>('CoreOledCardRadius', 'normal'),
+            CoreConfig.get<CoreOledDensity>('CoreOledDensity', 'normal'),
+            CoreConfig.get<CoreOledBlurIntensity>('CoreOledBlurIntensity', 'medium'),
+            CoreConfig.get<number>('CoreOledShowCategoryBadges', 1),
+            CoreConfig.get<number>('CoreOledSwipeTabs', 1),
+            CoreConfig.get<number>('CoreOledScrollToTopButton', 1),
+            CoreConfig.get<string>('CoreOledTimetableCache_S1', ''),
+            CoreConfig.get<string>('CoreOledTimetableCache_S2', ''),
+            CoreConfig.get<string>('CoreOledTimetableSelectedGroup_S1', ''),
+            CoreConfig.get<string>('CoreOledTimetableSelectedGroup_S2', ''),
+        ]);
+
+        const parseJsonSafe = (raw: string): unknown => {
+            if (!raw) {
+                return null;
+            }
+            try {
+                return JSON.parse(raw);
+            } catch {
+                return null;
+            }
+        };
+
+        const payload = {
+            app: 'moodle-oled',
+            version: 1,
+            exportedAt: new Date().toISOString(),
+            settings: {
+                accentColor,
+                colorScheme,
+                hapticLevel,
+                dockAutoHide: dockAutoHide === 1,
+                headerAutoHide: headerAutoHide === 1,
+                dockStyle,
+                startTab,
+                fontChoice,
+                cardRadius,
+                density,
+                blurIntensity,
+                showCategoryBadges: showCategoryBadges === 1,
+                swipeTabs: swipeTabs === 1,
+                scrollToTopButton: scrollToTopButton === 1,
+            },
+            timetable: {
+                S1: parseJsonSafe(timetableS1),
+                S2: parseJsonSafe(timetableS2),
+                groupS1,
+                groupS2,
+            },
+        };
+
+        return JSON.stringify(payload, null, 2);
+    }
+
+    /**
+     * Restore OLED settings and S1/S2 timetable data from a JSON backup string.
+     */
+    async importBackupJson(rawJson: string): Promise<{ settingsRestored: number; timetableRestored: boolean }> {
+        const parsed = JSON.parse(rawJson) as {
+            app?: string;
+            settings?: Record<string, unknown>;
+            timetable?: {
+                S1?: unknown;
+                S2?: unknown;
+                groupS1?: string;
+                groupS2?: string;
+            };
+        };
+
+        if (!parsed || typeof parsed !== 'object' || (!parsed.settings && !parsed.timetable)) {
+            throw new Error('Fichier de sauvegarde JSON invalide.');
+        }
+
+        let settingsRestored = 0;
+        const s = parsed.settings;
+        if (s && typeof s === 'object') {
+            if (typeof s.accentColor === 'string') {
+                await CoreConfig.set('CoreOledAccentColor', s.accentColor);
+                this.applyAccentColor(s.accentColor);
+                settingsRestored++;
+            }
+            if (typeof s.colorScheme === 'string' && s.colorScheme) {
+                await CoreConfig.set(CoreConfigSettingKey.COLOR_SCHEME, s.colorScheme);
+                this.setColorScheme(s.colorScheme as CoreColorScheme);
+                settingsRestored++;
+            }
+            if (typeof s.hapticLevel === 'string') {
+                await this.setHapticLevel(s.hapticLevel as CoreOledHapticLevel);
+                settingsRestored++;
+            }
+            if (typeof s.dockAutoHide === 'boolean') {
+                await this.setDockAutoHide(s.dockAutoHide);
+                settingsRestored++;
+            }
+            if (typeof s.headerAutoHide === 'boolean') {
+                await this.setHeaderAutoHide(s.headerAutoHide);
+                settingsRestored++;
+            }
+            if (typeof s.dockStyle === 'string') {
+                await this.setDockStyle(s.dockStyle as CoreOledDockStyle);
+                settingsRestored++;
+            }
+            if (typeof s.startTab === 'string') {
+                await this.setStartTab(s.startTab);
+                settingsRestored++;
+            }
+            if (typeof s.fontChoice === 'string') {
+                await this.setFontChoice(s.fontChoice as CoreOledFontChoice);
+                settingsRestored++;
+            }
+            if (typeof s.cardRadius === 'string') {
+                await this.setCardRadius(s.cardRadius as CoreOledCardRadius);
+                settingsRestored++;
+            }
+            if (typeof s.density === 'string') {
+                await this.setDensity(s.density as CoreOledDensity);
+                settingsRestored++;
+            }
+            if (typeof s.blurIntensity === 'string') {
+                await this.setBlurIntensity(s.blurIntensity as CoreOledBlurIntensity);
+                settingsRestored++;
+            }
+            if (typeof s.showCategoryBadges === 'boolean') {
+                await this.setShowCategoryBadges(s.showCategoryBadges);
+                settingsRestored++;
+            }
+            if (typeof s.swipeTabs === 'boolean') {
+                await this.setSwipeTabs(s.swipeTabs);
+                settingsRestored++;
+            }
+            if (typeof s.scrollToTopButton === 'boolean') {
+                await this.setScrollToTopButton(s.scrollToTopButton);
+                settingsRestored++;
+            }
+        }
+
+        let timetableRestored = false;
+        const tt = parsed.timetable;
+        if (tt && typeof tt === 'object') {
+            if (tt.S1 && typeof tt.S1 === 'object') {
+                await CoreConfig.set('CoreOledTimetableCache_S1', JSON.stringify(tt.S1));
+                timetableRestored = true;
+            }
+            if (tt.S2 && typeof tt.S2 === 'object') {
+                await CoreConfig.set('CoreOledTimetableCache_S2', JSON.stringify(tt.S2));
+                timetableRestored = true;
+            }
+            if (typeof tt.groupS1 === 'string') {
+                await CoreConfig.set('CoreOledTimetableSelectedGroup_S1', tt.groupS1);
+            }
+            if (typeof tt.groupS2 === 'string') {
+                await CoreConfig.set('CoreOledTimetableSelectedGroup_S2', tt.groupS2);
+            }
+        }
+
+        await this.loadOledPreferences();
+
+        return { settingsRestored, timetableRestored };
+    }
+
+    /**
      * Apply and persist custom accent color.
      */
     applyAccentColor(accentId: string): void {
