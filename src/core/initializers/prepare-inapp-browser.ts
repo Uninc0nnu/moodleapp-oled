@@ -25,6 +25,8 @@ import { CoreEvents } from '@static/events';
 import { CoreAlerts } from '@services/overlays/alerts';
 
 let lastInAppUrl: string | null = null;
+let pendingSSOLaunchUrl: string | null = null;
+let pendingSSORelaunched = false;
 
 /**
  *
@@ -32,6 +34,11 @@ let lastInAppUrl: string | null = null;
 export default function(): void {
     // Check URLs loaded in any InAppBrowser.
     CoreEvents.on(CoreEvents.IAB_LOAD_START, async (event) => {
+        if (event.url?.includes('/admin/tool/mobile/launch.php') && event.url.includes('passport=')) {
+            pendingSSOLaunchUrl = event.url;
+            pendingSSORelaunched = false;
+        }
+
         // URLs with a custom scheme can be prefixed with "http://" or "https://", we need to remove this.
         const protocol = CoreUrl.getUrlProtocol(event.url);
         const url = event.url.replace(/^https?:\/\//, '');
@@ -39,6 +46,8 @@ export default function(): void {
         const isExternalApp = urlScheme && !['file', 'cdvfile', 'data', 'about'].includes(urlScheme);
 
         if (CoreCustomURLSchemes.isCustomURL(url)) {
+            pendingSSOLaunchUrl = null;
+            pendingSSORelaunched = false;
             // Close the browser if it's a valid SSO URL.
             CoreCustomURLSchemes.handleCustomURL(url).catch((error) => {
                 CoreCustomURLSchemes.treatHandleCustomURLError(error, url, 'InAppBrowser');
@@ -80,16 +89,44 @@ export default function(): void {
         }
     });
 
-    // If launch.php renders an intermediate HTML page (e.g. a button link instead of an immediate HTTP redirect),
-    // extract any custom-scheme token URL from the DOM automatically so the user doesn't stay stuck.
+    // Handle CAS/SSO providers (e.g. Sorbonne Université) that drop wantsurl and land on /my/ after login:
+    // once authenticated on the Moodle domain, automatically re-open launch.php to generate and capture the token.
+    // Also extract any custom-scheme token URL if launch.php renders an intermediate HTML page.
     CoreEvents.on(CoreEvents.IAB_LOAD_STOP, async (event) => {
-        if (!event.url?.includes('/admin/tool/mobile/launch.php')) {
-            return;
-        }
         const iab = CoreOpener.getInAppBrowserInstance();
-        if (!iab) {
+        if (!iab || !event.url) {
             return;
         }
+
+        if (pendingSSOLaunchUrl && !pendingSSORelaunched) {
+            try {
+                const currentParsed = new URL(event.url);
+                const launchParsed = new URL(pendingSSOLaunchUrl);
+                const path = currentParsed.pathname.toLowerCase();
+                const isSameOrigin = currentParsed.origin === launchParsed.origin;
+                const isAuthOrLaunchPage =
+                    path.includes('/login/') ||
+                    path.includes('/admin/tool/mobile/launch.php') ||
+                    path.includes('logout.php');
+
+                if (isSameOrigin && !isAuthOrLaunchPage) {
+                    pendingSSORelaunched = true;
+                    const target = pendingSSOLaunchUrl;
+                    await iab.executeScript({
+                        code: `window.location.href = ${JSON.stringify(target)};`,
+                    });
+
+                    return;
+                }
+            } catch {
+                // Ignore malformed URLs.
+            }
+        }
+
+        if (!event.url.includes('/admin/tool/mobile/launch.php')) {
+            return;
+        }
+
         try {
             const results = await iab.executeScript({
                 code: `(() => {
@@ -105,6 +142,8 @@ export default function(): void {
             });
             const foundUrl = Array.isArray(results) ? results[0] : undefined;
             if (typeof foundUrl === 'string' && CoreCustomURLSchemes.isCustomURL(foundUrl)) {
+                pendingSSOLaunchUrl = null;
+                pendingSSORelaunched = false;
                 CoreCustomURLSchemes.handleCustomURL(foundUrl).catch((error) => {
                     CoreCustomURLSchemes.treatHandleCustomURLError(error, foundUrl, 'InAppBrowserDOM');
                 });
@@ -118,6 +157,8 @@ export default function(): void {
     // Check InAppBrowser closed.
     CoreEvents.on(CoreEvents.IAB_EXIT, () => {
         lastInAppUrl = null;
+        pendingSSOLaunchUrl = null;
+        pendingSSORelaunched = false;
 
         if (CoreLoginHelper.isWaitingForBrowser()) {
             CoreLoginHelper.stopWaitingForBrowser();
