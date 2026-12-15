@@ -25,20 +25,48 @@ import { CoreEvents } from '@static/events';
 import { CoreAlerts } from '@services/overlays/alerts';
 
 let lastInAppUrl: string | null = null;
-let pendingSSOLaunchUrl: string | null = null;
-let pendingSSORelaunched = false;
 
 /**
  *
  */
 export default function(): void {
-    // Check URLs loaded in any InAppBrowser.
-    CoreEvents.on(CoreEvents.IAB_LOAD_START, async (event) => {
-        if (event.url?.includes('/admin/tool/mobile/launch.php') && event.url.includes('passport=')) {
-            pendingSSOLaunchUrl = event.url;
-            pendingSSORelaunched = false;
+    const maybeRelaunchSSO = async (eventUrl?: string): Promise<boolean> => {
+        if (!CoreOpener.pendingSSOLaunchUrl || CoreOpener.pendingSSORelaunched || !eventUrl) {
+            return false;
+        }
+        const iab = CoreOpener.getInAppBrowserInstance();
+        if (!iab) {
+            return false;
         }
 
+        try {
+            const currentParsed = new URL(eventUrl);
+            const launchParsed = new URL(CoreOpener.pendingSSOLaunchUrl);
+            const path = currentParsed.pathname.toLowerCase();
+            const isSameOrigin = currentParsed.origin === launchParsed.origin;
+            const isAuthOrLaunchPage =
+                path.includes('/login/') ||
+                path.includes('/admin/tool/mobile/launch.php') ||
+                path.includes('logout.php');
+
+            if (isSameOrigin && !isAuthOrLaunchPage) {
+                CoreOpener.pendingSSORelaunched = true;
+                const target = CoreOpener.pendingSSOLaunchUrl;
+                await iab.executeScript({
+                    code: `window.location.replace(${JSON.stringify(target)});`,
+                });
+
+                return true;
+            }
+        } catch {
+            // Ignore malformed URLs.
+        }
+
+        return false;
+    };
+
+    // Check URLs loaded in any InAppBrowser.
+    CoreEvents.on(CoreEvents.IAB_LOAD_START, async (event) => {
         // URLs with a custom scheme can be prefixed with "http://" or "https://", we need to remove this.
         const protocol = CoreUrl.getUrlProtocol(event.url);
         const url = event.url.replace(/^https?:\/\//, '');
@@ -46,8 +74,8 @@ export default function(): void {
         const isExternalApp = urlScheme && !['file', 'cdvfile', 'data', 'about'].includes(urlScheme);
 
         if (CoreCustomURLSchemes.isCustomURL(url)) {
-            pendingSSOLaunchUrl = null;
-            pendingSSORelaunched = false;
+            CoreOpener.pendingSSOLaunchUrl = null;
+            CoreOpener.pendingSSORelaunched = false;
             // Close the browser if it's a valid SSO URL.
             CoreCustomURLSchemes.handleCustomURL(url).catch((error) => {
                 CoreCustomURLSchemes.treatHandleCustomURLError(error, url, 'InAppBrowser');
@@ -72,6 +100,7 @@ export default function(): void {
 
         if (!isExternalApp) {
             lastInAppUrl = protocol ? `${protocol}://${url}` : url;
+            await maybeRelaunchSSO(event.url);
 
             return;
         }
@@ -98,29 +127,8 @@ export default function(): void {
             return;
         }
 
-        if (pendingSSOLaunchUrl && !pendingSSORelaunched) {
-            try {
-                const currentParsed = new URL(event.url);
-                const launchParsed = new URL(pendingSSOLaunchUrl);
-                const path = currentParsed.pathname.toLowerCase();
-                const isSameOrigin = currentParsed.origin === launchParsed.origin;
-                const isAuthOrLaunchPage =
-                    path.includes('/login/') ||
-                    path.includes('/admin/tool/mobile/launch.php') ||
-                    path.includes('logout.php');
-
-                if (isSameOrigin && !isAuthOrLaunchPage) {
-                    pendingSSORelaunched = true;
-                    const target = pendingSSOLaunchUrl;
-                    await iab.executeScript({
-                        code: `window.location.href = ${JSON.stringify(target)};`,
-                    });
-
-                    return;
-                }
-            } catch {
-                // Ignore malformed URLs.
-            }
+        if (await maybeRelaunchSSO(event.url)) {
+            return;
         }
 
         if (!event.url.includes('/admin/tool/mobile/launch.php')) {
@@ -142,8 +150,8 @@ export default function(): void {
             });
             const foundUrl = Array.isArray(results) ? results[0] : undefined;
             if (typeof foundUrl === 'string' && CoreCustomURLSchemes.isCustomURL(foundUrl)) {
-                pendingSSOLaunchUrl = null;
-                pendingSSORelaunched = false;
+                CoreOpener.pendingSSOLaunchUrl = null;
+                CoreOpener.pendingSSORelaunched = false;
                 CoreCustomURLSchemes.handleCustomURL(foundUrl).catch((error) => {
                     CoreCustomURLSchemes.treatHandleCustomURLError(error, foundUrl, 'InAppBrowserDOM');
                 });
@@ -157,8 +165,8 @@ export default function(): void {
     // Check InAppBrowser closed.
     CoreEvents.on(CoreEvents.IAB_EXIT, () => {
         lastInAppUrl = null;
-        pendingSSOLaunchUrl = null;
-        pendingSSORelaunched = false;
+        CoreOpener.pendingSSOLaunchUrl = null;
+        CoreOpener.pendingSSORelaunched = false;
 
         if (CoreLoginHelper.isWaitingForBrowser()) {
             CoreLoginHelper.stopWaitingForBrowser();

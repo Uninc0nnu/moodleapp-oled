@@ -270,6 +270,8 @@ export class CoreOpener {
     }
 
     private static iabInstance?: InAppBrowserObject;
+    static pendingSSOLaunchUrl: string | null = null;
+    static pendingSSORelaunched = false;
 
     /**
      * Close the InAppBrowser window.
@@ -330,6 +332,11 @@ export class CoreOpener {
             url = CoreUrl.addParamsToUrl(url, { lang: CoreLang.getCurrentLanguageSync(CoreLangFormat.LMS) }, {
                 checkAutoLoginUrl: originalUrl !== url,
             });
+        }
+
+        if (url.includes('/admin/tool/mobile/launch.php') && url.includes('passport=')) {
+            CoreOpener.pendingSSOLaunchUrl = url;
+            CoreOpener.pendingSSORelaunched = false;
         }
 
         CoreOpener.iabInstance = InAppBrowser.create(url, '_blank', iabOptions);
