@@ -345,26 +345,34 @@ export default class CoreSettingsGeneralPage {
             const dateStr = new Date().toISOString().slice(0, 10).replace(/-/g, '');
             const filename = `moodle-oled-backup-${dateStr}.json`;
 
-            let shared = false;
-            const nav = navigator as Navigator & {
-                share?: (data: { title?: string; text?: string; files?: File[] }) => Promise<void>;
-                canShare?: (data: { files?: File[] }) => boolean;
-            };
+            let savedLocation = '';
+            const oledPlugin = (window as unknown as {
+                cordova?: {
+                    plugins?: {
+                        OledIcon?: {
+                            saveToDownloads?: (
+                                name: string,
+                                data: string,
+                                mime: string,
+                                onSuccess: (path: string) => void,
+                                onError: (err: unknown) => void,
+                            ) => void;
+                        };
+                    };
+                };
+            }).cordova?.plugins?.OledIcon;
 
-            if (typeof nav.share === 'function') {
+            if (typeof oledPlugin?.saveToDownloads === 'function') {
                 try {
-                    const file = new File([json], filename, { type: 'application/json' });
-                    if (typeof nav.canShare === 'function' && nav.canShare({ files: [file] })) {
-                        await nav.share({ title: 'Sauvegarde Moodle OLED', files: [file] });
-                        shared = true;
-                    }
+                    savedLocation = await new Promise<string>((resolve, reject) => {
+                        oledPlugin.saveToDownloads!(filename, json, 'application/json', resolve, reject);
+                    });
                 } catch {
-                    // User cancelled share or file share unsupported; fallback below.
+                    // Fallback below if native save fails.
                 }
             }
 
-            if (!shared) {
-                // Trigger file download + copy to clipboard for maximum reliability on Android WebView.
+            if (!savedLocation) {
                 try {
                     const blob = new Blob([json], { type: 'application/json' });
                     const url = URL.createObjectURL(blob);
@@ -378,25 +386,29 @@ export default class CoreSettingsGeneralPage {
                 } catch {
                     // Ignore blob download failure.
                 }
-
-                let copied = false;
-                try {
-                    if (navigator.clipboard?.writeText) {
-                        await navigator.clipboard.writeText(json);
-                        copied = true;
-                    }
-                } catch {
-                    // Clipboard may require focus.
-                }
-
-                await CoreAlerts.show({
-                    header: 'Sauvegarde prête',
-                    message: copied
-                        ? `Fichier « ${filename} » exporté et JSON copié dans le presse-papiers.`
-                        : `Fichier « ${filename} » exporté.`,
-                    buttons: ['OK'],
-                });
             }
+
+            let copied = false;
+            try {
+                if (navigator.clipboard?.writeText) {
+                    await navigator.clipboard.writeText(json);
+                    copied = true;
+                }
+            } catch {
+                // Clipboard may require focus.
+            }
+
+            const message = savedLocation
+                ? `Enregistré dans ${savedLocation}${copied ? ' (et copié dans le presse-papiers)' : ''}.`
+                : copied
+                    ? 'JSON copié dans le presse-papiers (tu peux le coller dans Notes ou via Importer → Coller le JSON).'
+                    : `Sauvegarde « ${filename} » générée.`;
+
+            await CoreAlerts.show({
+                header: 'Sauvegarde exportée',
+                message,
+                buttons: ['OK'],
+            });
         } catch (error) {
             CoreAlerts.showError(error, { default: 'Erreur lors de l\'export de la sauvegarde.' });
         }
