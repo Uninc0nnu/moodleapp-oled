@@ -382,36 +382,37 @@ export class AddonCalendarTimetableS2 {
         const enrolledCourseCodes = extractCourseCodes(allCourses);
         const s2RawCourses = allCourses.filter((c) => isCourseForSemester(c, semester));
 
-        // 1. Fetch user's Moodle groups for each S2 course.
-        const s2Courses: DetectedS2Course[] = [];
+        // 1. Fetch user's Moodle groups for each course in parallel.
         const groupVotes = new Map<string, number>();
 
-        for (const course of s2RawCourses) {
-            let groupNames: string[] = [];
-            try {
-                const groups = await CoreGroups.getUserGroupsInCourse(course.id, site.getId());
-                groupNames = groups.map((g) => g.name).filter(Boolean);
-            } catch {
-                // Course may not have groups enabled yet.
-            }
-
-            let normalizedGroup: string | undefined;
-            for (const g of groupNames) {
-                const norm = extractNormalizedGroup(g);
-                if (norm) {
-                    normalizedGroup = norm;
-                    groupVotes.set(norm, (groupVotes.get(norm) || 0) + 1);
+        const s2Courses: DetectedS2Course[] = await Promise.all(
+            s2RawCourses.map(async (course) => {
+                let groupNames: string[] = [];
+                try {
+                    const groups = await CoreGroups.getUserGroupsInCourse(course.id, site.getId());
+                    groupNames = groups.map((g) => g.name).filter(Boolean);
+                } catch {
+                    // Course may not have groups enabled yet.
                 }
-            }
 
-            s2Courses.push({
-                id: course.id,
-                shortname: course.shortname || '',
-                fullname: course.fullname || course.shortname || '',
-                groups: groupNames,
-                normalizedGroup,
-            });
-        }
+                let normalizedGroup: string | undefined;
+                for (const g of groupNames) {
+                    const norm = extractNormalizedGroup(g);
+                    if (norm) {
+                        normalizedGroup = norm;
+                        groupVotes.set(norm, (groupVotes.get(norm) || 0) + 1);
+                    }
+                }
+
+                return {
+                    id: course.id,
+                    shortname: course.shortname || '',
+                    fullname: course.fullname || course.shortname || '',
+                    groups: groupNames,
+                    normalizedGroup,
+                };
+            }),
+        );
 
         // Also check Cycle d'intégration course groups if no group found yet in S2 UEs.
         const integrationCourse = allCourses.find(isCycleIntegrationCourse);
@@ -571,10 +572,12 @@ export class AddonCalendarTimetableS2 {
         const slots: TimetableSlot[] = [];
         const foundGroups = new Set<string>();
 
+        try {
         for (let pageNum = 1; pageNum <= pdfDoc.numPages; pageNum++) {
             const page = await pdfDoc.getPage(pageNum);
             const textContent = await page.getTextContent();
             const rects = await this.extractPageRectangles(page, pdfjs.OPS);
+            page.cleanup();
 
             const items: PdfTextItem[] = [];
             for (const raw of textContent.items) {
@@ -744,6 +747,9 @@ export class AddonCalendarTimetableS2 {
                     rawText: cell.text,
                 });
             }
+        }
+        } finally {
+            await pdfDoc.destroy();
         }
 
         // Deduplicate & sort by day and start time.

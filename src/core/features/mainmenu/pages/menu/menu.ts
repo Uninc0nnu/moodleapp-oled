@@ -195,43 +195,48 @@ export default class CoreMainMenuPage implements OnInit, OnDestroy {
                 return;
             }
             const delta = detail?.deltaY ?? (top - this.lastScrollTop);
+            let nextDockHidden = this.dockHidden();
+            let nextHeaderHidden = this.lastHeaderHidden;
+
             if (top <= 0) {
-                if (CoreOledRuntimePrefs.dockAutoHide) {
-                    this.dockHidden.set(false);
-                }
-                if (CoreOledRuntimePrefs.headerAutoHide) {
-                    document.documentElement.classList.remove('oled-header-hidden');
-                }
+                nextDockHidden = false;
+                nextHeaderHidden = false;
             } else if (delta > 0) {
-                if (CoreOledRuntimePrefs.dockAutoHide) {
-                    this.dockHidden.set(true);
-                }
-                if (CoreOledRuntimePrefs.headerAutoHide) {
-                    document.documentElement.classList.add('oled-header-hidden');
-                }
+                nextDockHidden = CoreOledRuntimePrefs.dockAutoHide;
+                nextHeaderHidden = CoreOledRuntimePrefs.headerAutoHide;
             } else if (delta < 0) {
-                if (CoreOledRuntimePrefs.dockAutoHide) {
-                    this.dockHidden.set(false);
-                }
-                if (CoreOledRuntimePrefs.headerAutoHide) {
-                    document.documentElement.classList.remove('oled-header-hidden');
-                }
+                nextDockHidden = false;
+                nextHeaderHidden = false;
             }
+
             if (!CoreOledRuntimePrefs.dockAutoHide) {
-                this.dockHidden.set(false);
+                nextDockHidden = false;
             }
             if (!CoreOledRuntimePrefs.headerAutoHide) {
-                document.documentElement.classList.remove('oled-header-hidden');
+                nextHeaderHidden = false;
             }
+
+            if (nextDockHidden !== this.dockHidden()) {
+                this.dockHidden.set(nextDockHidden);
+            }
+            if (nextHeaderHidden !== this.lastHeaderHidden) {
+                this.lastHeaderHidden = nextHeaderHidden;
+                document.documentElement.classList.toggle('oled-header-hidden', nextHeaderHidden);
+            }
+
+            const nextScrollTopVisible = CoreOledRuntimePrefs.scrollToTopButton && top > 400;
+            if (nextScrollTopVisible !== this.showScrollToTop()) {
+                this.showScrollToTop.set(nextScrollTopVisible);
+            }
+
             this.lastScrollTop = top;
             this.activeScrollContent = ev.target as (HTMLElement & { scrollToTop?: (duration?: number) => Promise<void> }) | null;
-            this.showScrollToTop.set(CoreOledRuntimePrefs.scrollToTopButton && top > 400);
         };
         this.hostElement.addEventListener('ionScroll', this.scrollListener, { passive: true, capture: true });
         setTimeout(() => this.enableIonScrollEvents(), 400);
 
         // Horizontal swipe anywhere on screen to switch between dock tabs.
-        this.hostElement.addEventListener('touchstart', (ev: TouchEvent) => {
+        this.touchStartListener = (ev: TouchEvent) => {
             if (!CoreOledRuntimePrefs.swipeTabs || ev.touches.length !== 1) {
                 this.swipeStart = undefined;
 
@@ -248,9 +253,10 @@ export default class CoreMainMenuPage implements OnInit, OnDestroy {
                 y: ev.touches[0].clientY,
                 time: Date.now(),
             };
-        }, { passive: true });
+        };
+        this.hostElement.addEventListener('touchstart', this.touchStartListener, { passive: true });
 
-        this.hostElement.addEventListener('touchend', (ev: TouchEvent) => {
+        this.touchEndListener = (ev: TouchEvent) => {
             if (!this.swipeStart || !CoreOledRuntimePrefs.swipeTabs || ev.changedTouches.length !== 1) {
                 this.swipeStart = undefined;
 
@@ -277,18 +283,20 @@ export default class CoreMainMenuPage implements OnInit, OnDestroy {
                 triggerOledHaptic(10);
                 this.mainTabs().select(visiblePages[nextIndex]);
             }
-        }, { passive: true });
+        };
+        this.hostElement.addEventListener('touchend', this.touchEndListener, { passive: true });
 
         // Global haptic feedback on interactive button/item taps across the app.
         CoreSettingsHelper.loadOledPreferences();
-        document.addEventListener('pointerdown', (ev: PointerEvent) => {
+        this.pointerDownListener = (ev: PointerEvent) => {
             const el = (ev.target as HTMLElement | null)?.closest(
                 'button, a, ion-button, ion-tab-button, ion-item[button], ion-toggle, ion-checkbox, ion-radio, ion-segment-button, ion-back-button, [role="button"]',
             );
             if (el) {
                 triggerOledHaptic();
             }
-        }, { passive: true, capture: true });
+        };
+        document.addEventListener('pointerdown', this.pointerDownListener, { passive: true, capture: true });
     }
 
     protected enableIonScrollEvents(): void {
@@ -331,6 +339,10 @@ export default class CoreMainMenuPage implements OnInit, OnDestroy {
     readonly showScrollToTop = signal(false);
     protected activeScrollContent: (HTMLElement & { scrollToTop?: (duration?: number) => Promise<void> }) | null = null;
     protected swipeStart?: { x: number; y: number; time: number };
+    protected lastHeaderHidden = false;
+    protected touchStartListener?: (ev: TouchEvent) => void;
+    protected touchEndListener?: (ev: TouchEvent) => void;
+    protected pointerDownListener?: (ev: PointerEvent) => void;
 
     async scrollToTop(): Promise<void> {
         triggerOledHaptic(12);
@@ -339,6 +351,7 @@ export default class CoreMainMenuPage implements OnInit, OnDestroy {
         }
         this.dockHidden.set(false);
         this.showScrollToTop.set(false);
+        this.lastHeaderHidden = false;
         document.documentElement.classList.remove('oled-header-hidden');
     }
 
@@ -506,6 +519,20 @@ export default class CoreMainMenuPage implements OnInit, OnDestroy {
         this.subscription?.unsubscribe();
         this.navSubscription?.unsubscribe();
         document.removeEventListener('ionBackButton', this.backButtonFunction);
+        if (this.scrollListener) {
+            this.hostElement.removeEventListener('ionScroll', this.scrollListener, true);
+        }
+        if (this.touchStartListener) {
+            this.hostElement.removeEventListener('touchstart', this.touchStartListener);
+        }
+        if (this.touchEndListener) {
+            this.hostElement.removeEventListener('touchend', this.touchEndListener);
+        }
+        if (this.pointerDownListener) {
+            document.removeEventListener('pointerdown', this.pointerDownListener, true);
+        }
+        this.lastHeaderHidden = false;
+        document.documentElement.classList.remove('oled-header-hidden');
         this.keyboardObserver?.off();
         this.badgeUpdateObserver?.off();
         this.resizeListener?.off();

@@ -336,22 +336,64 @@ export default class AddonCalendarIndexPage implements OnInit, OnDestroy {
         }
     }
 
-    filteredSlots(): TimetableSlot[] {
-        if (!this.timetableData) {
-            return [];
+    protected cachedSlotsSource?: TimetableS2Data | null;
+    protected cachedSlotsRef?: TimetableSlot[];
+    protected cachedSlotsLen = -1;
+    protected cachedSlotsGroup = '';
+    protected cachedFilteredSlots: TimetableSlot[] = [];
+    protected cachedSlotsByDay: Record<TimetableDay, TimetableSlot[]> = {
+        Lundi: [],
+        Mardi: [],
+        Mercredi: [],
+        Jeudi: [],
+        Vendredi: [],
+    };
+
+    protected ensureTimetableSlotsCache(): void {
+        const data = this.timetableData;
+        const slots = data?.slots;
+        const len = slots?.length ?? -1;
+        const group = this.selectedTimetableGroup;
+
+        if (
+            this.cachedSlotsSource === data &&
+            this.cachedSlotsRef === slots &&
+            this.cachedSlotsLen === len &&
+            this.cachedSlotsGroup === group
+        ) {
+            return;
         }
 
-        const enrolledCodes = this.timetableData.enrolledCourseCodes || [];
-        const selected = this.selectedTimetableGroup ? parseGroupClass(this.selectedTimetableGroup) : null;
+        this.cachedSlotsSource = data;
+        this.cachedSlotsRef = slots;
+        this.cachedSlotsLen = len;
+        this.cachedSlotsGroup = group;
 
-        return this.timetableData.slots.filter((slot) => {
-            // 1. Filter strictly to courses the user is enrolled in (excludes non-enrolled UEs like OIP),
-            //    except for manually edited/added slots.
-            if (!slot.manual && enrolledCodes.length > 0 && slot.courseCode && !enrolledCodes.includes(slot.courseCode)) {
+        const byDay: Record<TimetableDay, TimetableSlot[]> = {
+            Lundi: [],
+            Mardi: [],
+            Mercredi: [],
+            Jeudi: [],
+            Vendredi: [],
+        };
+
+        if (!data || !slots) {
+            this.cachedFilteredSlots = [];
+            this.cachedSlotsByDay = byDay;
+
+            return;
+        }
+
+        const enrolledCodes = data.enrolledCourseCodes || [];
+        const enrolledSet = enrolledCodes.length > 0 ? new Set(enrolledCodes) : null;
+        const selected = group ? parseGroupClass(group) : null;
+        const subRegex = selected?.subLetter ? new RegExp(`\\b${selected.subLetter}\\b`, 'i') : null;
+
+        const filtered = slots.filter((slot) => {
+            if (!slot.manual && enrolledSet && slot.courseCode && !enrolledSet.has(slot.courseCode)) {
                 return false;
             }
 
-            // 2. Filter strictly by class / TD group (e.g. MI-4B -> base MI-4 + sub-group B).
             if (selected && selected.base) {
                 const matchesBase =
                     slot.groups.length === 0 ||
@@ -361,20 +403,32 @@ export default class AddonCalendarIndexPage implements OnInit, OnDestroy {
                     return false;
                 }
 
-                if (!slot.manual && selected.subLetter && slot.subGroup) {
-                    const subRegex = new RegExp(`\\b${selected.subLetter}\\b`, 'i');
-                    if (!subRegex.test(slot.subGroup)) {
-                        return false;
-                    }
+                if (!slot.manual && subRegex && slot.subGroup && !subRegex.test(slot.subGroup)) {
+                    return false;
                 }
             }
 
             return true;
         });
+
+        for (const slot of filtered) {
+            byDay[slot.day]?.push(slot);
+        }
+
+        this.cachedFilteredSlots = filtered;
+        this.cachedSlotsByDay = byDay;
+    }
+
+    filteredSlots(): TimetableSlot[] {
+        this.ensureTimetableSlotsCache();
+
+        return this.cachedFilteredSlots;
     }
 
     slotsForDay(day: TimetableDay): TimetableSlot[] {
-        return this.filteredSlots().filter((slot) => slot.day === day);
+        this.ensureTimetableSlotsCache();
+
+        return this.cachedSlotsByDay[day] || [];
     }
 
     openTimetableSlot(slot: TimetableSlot): void {
