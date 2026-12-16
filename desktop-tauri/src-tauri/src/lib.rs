@@ -6,7 +6,7 @@ use tauri::{AppHandle, Manager, WebviewUrl, WebviewWindowBuilder};
 use url::Url;
 
 #[tauri::command]
-fn open_sso_login(app: AppHandle, launch_url: String) -> Result<(), String> {
+async fn open_sso_login(app: AppHandle, launch_url: String) -> Result<(), String> {
     let parsed_launch = Url::parse(&launch_url).map_err(|e| format!("Invalid URL: {e}"))?;
     let launch_origin = parsed_launch.origin().ascii_serialization();
 
@@ -76,10 +76,31 @@ fn open_sso_login(app: AppHandle, launch_url: String) -> Result<(), String> {
     Ok(())
 }
 
+#[tauri::command]
+fn open_external_url(url: String) -> Result<(), String> {
+    let parsed = Url::parse(&url).map_err(|e| format!("Invalid URL: {e}"))?;
+    if parsed.scheme() != "http" && parsed.scheme() != "https" {
+        return Err("Only http/https URLs are allowed".into());
+    }
+
+    #[cfg(target_os = "windows")]
+    {
+        use std::os::windows::process::CommandExt;
+        const CREATE_NO_WINDOW: u32 = 0x08000000;
+        std::process::Command::new("rundll32")
+            .args(["url.dll,FileProtocolHandler", parsed.as_str()])
+            .creation_flags(CREATE_NO_WINDOW)
+            .spawn()
+            .map_err(|e| format!("Failed to open browser: {e}"))?;
+    }
+
+    Ok(())
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
-        .invoke_handler(tauri::generate_handler![open_sso_login])
+        .invoke_handler(tauri::generate_handler![open_sso_login, open_external_url])
         .run(tauri::generate_context!())
         .expect("error while running Moodle OLED desktop");
 }

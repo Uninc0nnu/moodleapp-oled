@@ -210,7 +210,26 @@ export class CoreOpener {
         }
 
         CoreAnalytics.logEvent({ type: CoreAnalyticsEventType.OPEN_LINK, link: originaUrl });
+
+        const tauriInvoke = CoreOpener.getTauriInvoke();
+        if (tauriInvoke) {
+            await tauriInvoke('open_external_url', { url }).catch(() => {
+                window.open(url, '_blank');
+            });
+
+            return;
+        }
+
         window.open(url, '_system');
+    }
+
+    protected static getTauriInvoke(): ((cmd: string, args?: Record<string, unknown>) => Promise<unknown>) | undefined {
+        const win = window as unknown as {
+            __TAURI__?: { core?: { invoke?: (cmd: string, args?: Record<string, unknown>) => Promise<unknown> } };
+            __TAURI_INTERNALS__?: { invoke?: (cmd: string, args?: Record<string, unknown>) => Promise<unknown> };
+        };
+
+        return win.__TAURI__?.core?.invoke ?? win.__TAURI_INTERNALS__?.invoke;
     }
 
     /**
@@ -337,22 +356,22 @@ export class CoreOpener {
         if (url.includes('/admin/tool/mobile/launch.php') && url.includes('passport=')) {
             CoreOpener.pendingSSOLaunchUrl = url;
             CoreOpener.pendingSSORelaunched = false;
+        }
 
-            // On Tauri Desktop (Windows), open a native WebView2 SSO window that intercepts the callback URL.
-            const tauriInvoke = (window as unknown as {
-                __TAURI_INTERNALS__?: { invoke?: (cmd: string, args?: Record<string, unknown>) => Promise<unknown> };
-            }).__TAURI_INTERNALS__?.invoke;
-            if (typeof tauriInvoke === 'function') {
-                tauriInvoke('open_sso_login', { launchUrl: url }).catch(() => {
-                    window.open(url, '_blank');
-                });
+        // On Tauri Desktop (Windows), open a native WebView2 SSO window for launch.php or system browser for other URLs.
+        const tauriInvoke = CoreOpener.getTauriInvoke();
+        if (tauriInvoke) {
+            const cmd = url.includes('/admin/tool/mobile/launch.php') ? 'open_sso_login' : 'open_external_url';
+            const args = cmd === 'open_sso_login' ? { launchUrl: url } : { url };
+            tauriInvoke(cmd, args).catch(() => {
+                window.open(url, '_blank');
+            });
 
-                return {
-                    on: () => ({ subscribe: () => ({ unsubscribe: () => {} }) }),
-                    close: () => {},
-                    executeScript: async () => [],
-                } as unknown as InAppBrowserObject;
-            }
+            return {
+                on: () => ({ subscribe: () => ({ unsubscribe: () => {} }) }),
+                close: () => {},
+                executeScript: async () => [],
+            } as unknown as InAppBrowserObject;
         }
 
         CoreOpener.iabInstance = InAppBrowser.create(url, '_blank', iabOptions);
