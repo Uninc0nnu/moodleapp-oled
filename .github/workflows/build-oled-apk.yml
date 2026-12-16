@@ -8,6 +8,15 @@ on:
         description: "Rebase oled-custom onto latest moodlehq/moodleapp main before building"
         type: boolean
         default: false
+      platforms:
+        description: "Platforms to build (auto detects changes since last release)"
+        type: choice
+        default: "auto"
+        options:
+          - auto
+          - both
+          - android
+          - windows
   schedule:
     # Every Monday at 06:00 UTC
     - cron: "0 6 * * 1"
@@ -16,7 +25,88 @@ permissions:
   contents: write
 
 jobs:
+  detect-changes:
+    runs-on: ubuntu-latest
+    outputs:
+      build_android: ${{ steps.detect.outputs.build_android }}
+      build_windows: ${{ steps.detect.outputs.build_windows }}
+      last_tag: ${{ steps.detect.outputs.last_tag }}
+
+    steps:
+      - name: Checkout oled-custom
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Detect modified platforms since last release
+        id: detect
+        env:
+          GH_TOKEN: ${{ github.token }}
+          INPUT_PLATFORMS: ${{ inputs.platforms || 'auto' }}
+          SYNC_UPSTREAM: ${{ inputs.sync_upstream == true || github.event_name == 'schedule' }}
+        run: |
+          LAST_TAG=$(gh release list --repo "${{ github.repository }}" --limit 1 --json tagName --jq '.[0].tagName // ""')
+          echo "last_tag=${LAST_TAG}" >> "$GITHUB_OUTPUT"
+
+          HAS_APK=false
+          HAS_WIN=false
+          if [ -n "$LAST_TAG" ]; then
+            ASSETS=$(gh release view "$LAST_TAG" --repo "${{ github.repository }}" --json assets --jq '.assets[].name')
+            echo "$ASSETS" | grep -qx "moodle-oled.apk" && HAS_APK=true
+            echo "$ASSETS" | grep -qx "moodle-oled-windows-setup.exe" && HAS_WIN=true
+          fi
+
+          if [ "$INPUT_PLATFORMS" = "both" ]; then
+            BUILD_ANDROID=true
+            BUILD_WINDOWS=true
+          elif [ "$INPUT_PLATFORMS" = "android" ]; then
+            BUILD_ANDROID=true
+            BUILD_WINDOWS=false
+          elif [ "$INPUT_PLATFORMS" = "windows" ]; then
+            BUILD_ANDROID=false
+            BUILD_WINDOWS=true
+          elif [ "$SYNC_UPSTREAM" = "true" ] || [ -z "$LAST_TAG" ]; then
+            BUILD_ANDROID=true
+            BUILD_WINDOWS=true
+          else
+            git fetch origin tag "$LAST_TAG" --depth=1 || true
+            CHANGED=$(git diff --name-only "${LAST_TAG}..HEAD" 2>/dev/null || echo "src/")
+            BUILD_ANDROID=false
+            BUILD_WINDOWS=false
+            while IFS= read -r file; do
+              [ -z "$file" ] && continue
+              case "$file" in
+                desktop-tauri/*)
+                  BUILD_WINDOWS=true
+                  ;;
+                local-plugins/*|resources/*|config.xml|scripts/cordova-hooks/*|cordova-plugin-moodleapp/*|google-services.json)
+                  BUILD_ANDROID=true
+                  ;;
+                .github/workflows/*)
+                  ;;
+                *)
+                  BUILD_ANDROID=true
+                  BUILD_WINDOWS=true
+                  ;;
+              esac
+            done <<< "$CHANGED"
+          fi
+
+          if [ "$HAS_APK" != "true" ]; then
+            BUILD_ANDROID=true
+          fi
+          if [ "$HAS_WIN" != "true" ]; then
+            BUILD_WINDOWS=true
+          fi
+
+          echo "Last tag: $LAST_TAG | HAS_APK=$HAS_APK | HAS_WIN=$HAS_WIN"
+          echo "Decision -> build_android=$BUILD_ANDROID, build_windows=$BUILD_WINDOWS"
+          echo "build_android=${BUILD_ANDROID}" >> "$GITHUB_OUTPUT"
+          echo "build_windows=${BUILD_WINDOWS}" >> "$GITHUB_OUTPUT"
+
   build-android:
+    needs: [detect-changes]
+    if: needs.detect-changes.outputs.build_android == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 45
 
@@ -207,6 +297,8 @@ jobs:
           path: moodle-oled.apk
 
   build-windows:
+    needs: [detect-changes]
+    if: needs.detect-changes.outputs.build_windows == 'true'
     runs-on: windows-latest
     timeout-minutes: 30
 
@@ -305,7 +397,7 @@ jobs:
           path: moodle-oled-windows-setup.exe
 
   release:
-    needs: [build-android, build-windows]
+    needs: [detect-changes, build-android, build-windows]
     if: always() && (needs.build-android.result == 'success' || needs.build-windows.result == 'success')
     runs-on: ubuntu-latest
 
@@ -315,19 +407,41 @@ jobs:
         with:
           fetch-depth: 30
 
-      - name: Download Android APK
+      - name: Download Android APK (built)
         if: needs.build-android.result == 'success'
         uses: actions/download-artifact@v8
         with:
           name: moodle-oled-android
           path: release-assets
 
-      - name: Download Windows installer
+      - name: Reuse Android APK from previous release
+        if: needs.build-android.result == 'skipped' && needs.detect-changes.outputs.last_tag != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p release-assets
+          gh release download "${{ needs.detect-changes.outputs.last_tag }}" \
+            --repo "${{ github.repository }}" \
+            --pattern "moodle-oled.apk" \
+            --dir release-assets
+
+      - name: Download Windows installer (built)
         if: needs.build-windows.result == 'success'
         uses: actions/download-artifact@v8
         with:
           name: moodle-oled-windows
           path: release-assets
+
+      - name: Reuse Windows installer from previous release
+        if: needs.build-windows.result == 'skipped' && needs.detect-changes.outputs.last_tag != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p release-assets
+          gh release download "${{ needs.detect-changes.outputs.last_tag }}" \
+            --repo "${{ github.repository }}" \
+            --pattern "moodle-oled-windows-setup.exe" \
+            --dir release-assets
 
       - name: Extract version tag and changelog
         id: meta

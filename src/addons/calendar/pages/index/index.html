@@ -58,6 +58,8 @@
         </ion-refresher>
 
         <div class="oled-timetable-wrap">
+            <div class="oled-tt-layout">
+            <div class="oled-tt-sidebar">
             <div class="oled-tt-days" style="margin-bottom: 10px;">
                 <button type="button" [class.active]="selectedSemester === 'S1'" (click)="switchSemester('S1')">
                     Semestre 1
@@ -111,6 +113,9 @@
                     }
                 </div>
             }
+            </div>
+
+            <div class="oled-tt-main">
 
             @if (timetableEditMode) {
                 <div class="oled-tt-edit-banner">
@@ -208,8 +213,10 @@
                 </div>
 
                 @if (selectedDay === 'ALL') {
+                    <div class="oled-tt-week-grid">
                     @for (day of timetableDays; track day) {
                         @if (slotsForDay(day).length > 0) {
+                            <div class="oled-tt-week-col">
                             <div class="oled-tt-day-heading">{{ day }}</div>
                             @for (slot of slotsForDay(day); track $index) {
                                 <div class="oled-tt-slot" [class]="'oled-tt-slot slot-' + slot.type.toLowerCase()"
@@ -242,8 +249,10 @@
                                     }
                                 </div>
                             }
+                            </div>
                         }
                     }
+                    </div>
                 } @else {
                     @if (slotsForDay(selectedDay).length === 0) {
                         <div class="oled-tt-empty">
@@ -315,8 +324,10 @@
                 </div>
             }
 
+            </div>
+
             @if (timetableData && timetableData.s2Courses.length > 0) {
-                <div class="oled-tt-courses-box">
+                <div class="oled-tt-courses-box oled-tt-sidebar-courses">
                     <h4>Cours {{ selectedSemester }} & groupes détectés</h4>
                     @for (c of timetableData.s2Courses; track c.id) {
                         <div class="oled-tt-course-row" (click)="openS2Course(c.id)">
@@ -328,6 +339,7 @@
                     }
                 </div>
             }
+            </div>
         </div>
     } @else {
     <ion-refresher slot="fixed" [disabled]="!loaded" (ionRefresh)="doRefresh($event.target)">
