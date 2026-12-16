@@ -213,8 +213,8 @@ export class CoreOpener {
 
         const tauriInvoke = CoreOpener.getTauriInvoke();
         if (tauriInvoke) {
-            await tauriInvoke('open_external_url', { url }).catch(() => {
-                window.open(url, '_blank');
+            await tauriInvoke('open_external_url', { url }).catch((err) => {
+                alert(`Erreur ouverture navigateur: ${String(err)}`);
             });
 
             return;
@@ -229,7 +229,14 @@ export class CoreOpener {
             __TAURI_INTERNALS__?: { invoke?: (cmd: string, args?: Record<string, unknown>) => Promise<unknown> };
         };
 
-        return win.__TAURI__?.core?.invoke ?? win.__TAURI_INTERNALS__?.invoke;
+        if (win.__TAURI__?.core?.invoke) {
+            return win.__TAURI__.core.invoke.bind(win.__TAURI__.core);
+        }
+        if (win.__TAURI_INTERNALS__?.invoke) {
+            return win.__TAURI_INTERNALS__.invoke.bind(win.__TAURI_INTERNALS__);
+        }
+
+        return undefined;
     }
 
     /**
@@ -363,8 +370,8 @@ export class CoreOpener {
         if (tauriInvoke) {
             const cmd = url.includes('/admin/tool/mobile/launch.php') ? 'open_sso_login' : 'open_external_url';
             const args = cmd === 'open_sso_login' ? { launchUrl: url } : { url };
-            tauriInvoke(cmd, args).catch(() => {
-                window.open(url, '_blank');
+            tauriInvoke(cmd, args).catch((err) => {
+                alert(`Erreur Tauri (${cmd}): ${String(err)}`);
             });
 
             return {
