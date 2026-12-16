@@ -337,6 +337,22 @@ export class CoreOpener {
         if (url.includes('/admin/tool/mobile/launch.php') && url.includes('passport=')) {
             CoreOpener.pendingSSOLaunchUrl = url;
             CoreOpener.pendingSSORelaunched = false;
+
+            // On Tauri Desktop (Windows), open a native WebView2 SSO window that intercepts the callback URL.
+            const tauriInvoke = (window as unknown as {
+                __TAURI_INTERNALS__?: { invoke?: (cmd: string, args?: Record<string, unknown>) => Promise<unknown> };
+            }).__TAURI_INTERNALS__?.invoke;
+            if (typeof tauriInvoke === 'function') {
+                tauriInvoke('open_sso_login', { launchUrl: url }).catch(() => {
+                    window.open(url, '_blank');
+                });
+
+                return {
+                    on: () => ({ subscribe: () => ({ unsubscribe: () => {} }) }),
+                    close: () => {},
+                    executeScript: async () => [],
+                } as unknown as InAppBrowserObject;
+            }
         }
 
         CoreOpener.iabInstance = InAppBrowser.create(url, '_blank', iabOptions);

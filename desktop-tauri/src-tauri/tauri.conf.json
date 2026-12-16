@@ -1,0 +1,39 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "Moodle OLED",
+  "version": "5.3.0",
+  "identifier": "io.github.uninc0nnu.lms.oled",
+  "build": {
+    "frontendDist": "../../www"
+  },
+  "app": {
+    "windows": [
+      {
+        "label": "main",
+        "title": "Moodle OLED",
+        "width": 1180,
+        "height": 780,
+        "minWidth": 420,
+        "minHeight": 600,
+        "backgroundColor": "#000000",
+        "additionalBrowserArgs": "--disable-web-security"
+      }
+    ],
+    "security": {
+      "csp": null
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": ["nsis"],
+    "icon": [
+      "icons/icon.ico",
+      "icons/icon.png"
+    ],
+    "windows": {
+      "nsis": {
+        "installMode": "currentUser"
+      }
+    }
+  }
+}

@@ -76,3 +76,5 @@ Thumbs.db
 
 /moodle.config.*.json
 !/moodle.config.example.json
+
+desktop-tauri/src-tauri/target/
