@@ -517,6 +517,100 @@ export class CoreSettingsHelperProvider {
         this.applyShowCategoryBadges(CoreOledRuntimePrefs.showCategoryBadges);
         CoreOledRuntimePrefs.swipeTabs = (await CoreConfig.get<number>('CoreOledSwipeTabs', 1)) === 1;
         CoreOledRuntimePrefs.scrollToTopButton = (await CoreConfig.get<number>('CoreOledScrollToTopButton', 1)) === 1;
+        if (isDesktop) {
+            this.setupDesktopWindowControls();
+        }
+    }
+
+    protected setupDesktopWindowControls(): void {
+        if (document.getElementById('oled-desktop-win-controls')) {
+            return;
+        }
+
+        document.documentElement.classList.add('oled-desktop-frameless');
+
+        if (!document.getElementById('oled-desktop-win-style')) {
+            const style = document.createElement('style');
+            style.id = 'oled-desktop-win-style';
+            style.textContent = `
+                html.oled-desktop-frameless ion-header ion-toolbar {
+                    padding-right: 138px !important;
+                }
+                #oled-desktop-drag-zone {
+                    position: fixed;
+                    top: 0;
+                    left: 0;
+                    right: 138px;
+                    height: 14px;
+                    z-index: 99998;
+                    cursor: default;
+                }
+                #oled-desktop-win-controls {
+                    position: fixed;
+                    top: 0;
+                    right: 0;
+                    height: 44px;
+                    z-index: 99999;
+                    display: flex;
+                    align-items: stretch;
+                }
+                #oled-desktop-win-controls button {
+                    width: 46px;
+                    border: none;
+                    background: transparent;
+                    color: var(--ion-text-color, #ffffff);
+                    display: flex;
+                    align-items: center;
+                    justify-content: center;
+                    cursor: pointer;
+                    padding: 0;
+                    transition: background-color 0.12s ease, color 0.12s ease;
+                }
+                #oled-desktop-win-controls button:hover {
+                    background: rgba(255, 255, 255, 0.12);
+                }
+                #oled-desktop-win-controls button.close-btn:hover {
+                    background: #e81123;
+                    color: #ffffff;
+                }
+            `;
+            document.head.appendChild(style);
+        }
+
+        const dragZone = document.createElement('div');
+        dragZone.id = 'oled-desktop-drag-zone';
+        dragZone.addEventListener('mousedown', (e) => {
+            if (e.button === 0) {
+                fetch('http://moodleipc.localhost/win_start_dragging').catch(() => {});
+            }
+        });
+        dragZone.addEventListener('dblclick', () => {
+            fetch('http://moodleipc.localhost/win_toggle_maximize').catch(() => {});
+        });
+
+        const controls = document.createElement('div');
+        controls.id = 'oled-desktop-win-controls';
+        controls.innerHTML = `
+            <button type="button" aria-label="Réduire" data-win-cmd="win_minimize">
+                <svg width="12" height="12" viewBox="0 0 12 12"><line x1="1" y1="6" x2="11" y2="6" stroke="currentColor" stroke-width="1.2"/></svg>
+            </button>
+            <button type="button" aria-label="Agrandir" data-win-cmd="win_toggle_maximize">
+                <svg width="12" height="12" viewBox="0 0 12 12"><rect x="1.5" y="1.5" width="9" height="9" fill="none" stroke="currentColor" stroke-width="1.2"/></svg>
+            </button>
+            <button type="button" class="close-btn" aria-label="Fermer" data-win-cmd="win_close">
+                <svg width="12" height="12" viewBox="0 0 12 12"><path d="M2 2 L10 10 M10 2 L2 10" stroke="currentColor" stroke-width="1.3"/></svg>
+            </button>
+        `;
+        controls.addEventListener('click', (e) => {
+            const btn = (e.target as HTMLElement)?.closest('button[data-win-cmd]') as HTMLButtonElement | null;
+            const cmd = btn?.dataset['winCmd'];
+            if (cmd) {
+                fetch(`http://moodleipc.localhost/${cmd}`).catch(() => {});
+            }
+        });
+
+        document.body.appendChild(dragZone);
+        document.body.appendChild(controls);
     }
 
     applyCardRadius(radius: CoreOledCardRadius): void {

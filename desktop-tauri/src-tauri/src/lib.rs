@@ -163,6 +163,34 @@ pub fn run() {
                     });
                     ipc_response(200, "ok".into())
                 }
+                "/win_minimize" => {
+                    if let Some(w) = ctx.app_handle().get_webview_window("main") {
+                        let _ = w.minimize();
+                    }
+                    ipc_response(200, "ok".into())
+                }
+                "/win_toggle_maximize" => {
+                    if let Some(w) = ctx.app_handle().get_webview_window("main") {
+                        if w.is_maximized().unwrap_or(false) {
+                            let _ = w.unmaximize();
+                        } else {
+                            let _ = w.maximize();
+                        }
+                    }
+                    ipc_response(200, "ok".into())
+                }
+                "/win_close" => {
+                    if let Some(w) = ctx.app_handle().get_webview_window("main") {
+                        let _ = w.close();
+                    }
+                    ipc_response(200, "ok".into())
+                }
+                "/win_start_dragging" => {
+                    if let Some(w) = ctx.app_handle().get_webview_window("main") {
+                        let _ = w.start_dragging();
+                    }
+                    ipc_response(200, "ok".into())
+                }
                 _ => ipc_response(404, "Not Found".into()),
             }
         })
