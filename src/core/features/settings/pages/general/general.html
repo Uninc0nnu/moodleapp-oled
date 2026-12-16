@@ -97,23 +97,25 @@
                 <p class="item-heading ion-text-wrap">Masquer l'en-tête au défilement</p>
             </ion-toggle>
         </ion-item>
-        <ion-item class="ion-text-wrap">
-            <ion-select [(ngModel)]="fontChoice" (ionChange)="fontChoiceChanged()" interface="action-sheet"
-                [cancelText]="'core.cancel' | translate" [interfaceOptions]="{header: 'Police de l\'application'}">
-                <div slot="label" class="item-heading ion-text-wrap">Police de l'application</div>
-                <ion-select-option value="app">Police de base (Moodle)</ion-select-option>
-                <ion-select-option value="system">Police du système</ion-select-option>
-            </ion-select>
-        </ion-item>
-        <ion-item class="ion-text-wrap">
-            <ion-select [(ngModel)]="dockStyle" (ionChange)="dockStyleChanged()" interface="action-sheet"
-                [cancelText]="'core.cancel' | translate" [interfaceOptions]="{header: 'Style du dock'}">
-                <div slot="label" class="item-heading ion-text-wrap">Style du dock</div>
-                <ion-select-option value="glass">Verre flouté</ion-select-option>
-                <ion-select-option value="oled">Noir OLED opaque</ion-select-option>
-                <ion-select-option value="classic">Barre classique</ion-select-option>
-            </ion-select>
-        </ion-item>
+        @if (!isDesktop) {
+            <ion-item class="ion-text-wrap">
+                <ion-select [(ngModel)]="fontChoice" (ionChange)="fontChoiceChanged()" interface="action-sheet"
+                    [cancelText]="'core.cancel' | translate" [interfaceOptions]="{header: 'Police de l\'application'}">
+                    <div slot="label" class="item-heading ion-text-wrap">Police de l'application</div>
+                    <ion-select-option value="app">Police de base (Moodle)</ion-select-option>
+                    <ion-select-option value="system">Police du système</ion-select-option>
+                </ion-select>
+            </ion-item>
+            <ion-item class="ion-text-wrap">
+                <ion-select [(ngModel)]="dockStyle" (ionChange)="dockStyleChanged()" interface="action-sheet"
+                    [cancelText]="'core.cancel' | translate" [interfaceOptions]="{header: 'Style du dock'}">
+                    <div slot="label" class="item-heading ion-text-wrap">Style du dock</div>
+                    <ion-select-option value="glass">Verre flouté</ion-select-option>
+                    <ion-select-option value="oled">Noir OLED opaque</ion-select-option>
+                    <ion-select-option value="classic">Barre classique</ion-select-option>
+                </ion-select>
+            </ion-item>
+        }
         <ion-item class="ion-text-wrap">
             <ion-select [(ngModel)]="startTab" (ionChange)="startTabChanged()" interface="action-sheet"
                 [cancelText]="'core.cancel' | translate" [interfaceOptions]="{header: 'Onglet au démarrage'}">
@@ -123,15 +125,17 @@
                 <ion-select-option value="messages">Messages</ion-select-option>
             </ion-select>
         </ion-item>
-        <ion-item class="ion-text-wrap">
-            <ion-select [(ngModel)]="cardRadius" (ionChange)="cardRadiusChanged()" interface="action-sheet"
-                [cancelText]="'core.cancel' | translate" [interfaceOptions]="{header: 'Arrondi des cartes et boutons'}">
-                <div slot="label" class="item-heading ion-text-wrap">Arrondi des cartes et boutons</div>
-                <ion-select-option value="small">Discret (8px)</ion-select-option>
-                <ion-select-option value="normal">Normal (14px)</ion-select-option>
-                <ion-select-option value="large">Très arrondi (20px)</ion-select-option>
-            </ion-select>
-        </ion-item>
+        @if (!isDesktop) {
+            <ion-item class="ion-text-wrap">
+                <ion-select [(ngModel)]="cardRadius" (ionChange)="cardRadiusChanged()" interface="action-sheet"
+                    [cancelText]="'core.cancel' | translate" [interfaceOptions]="{header: 'Arrondi des cartes et boutons'}">
+                    <div slot="label" class="item-heading ion-text-wrap">Arrondi des cartes et boutons</div>
+                    <ion-select-option value="small">Discret (8px)</ion-select-option>
+                    <ion-select-option value="normal">Normal (14px)</ion-select-option>
+                    <ion-select-option value="large">Très arrondi (20px)</ion-select-option>
+                </ion-select>
+            </ion-item>
+        }
         <ion-item class="ion-text-wrap">
             <ion-select [(ngModel)]="density" (ionChange)="densityChanged()" interface="action-sheet"
                 [cancelText]="'core.cancel' | translate" [interfaceOptions]="{header: 'Densité d\'affichage'}">
@@ -141,15 +145,17 @@
                 <ion-select-option value="comfortable">Aéré</ion-select-option>
             </ion-select>
         </ion-item>
-        <ion-item class="ion-text-wrap">
-            <ion-select [(ngModel)]="blurIntensity" (ionChange)="blurIntensityChanged()" interface="action-sheet"
-                [cancelText]="'core.cancel' | translate" [interfaceOptions]="{header: 'Intensité du flou (dock & en-tête)'}">
-                <div slot="label" class="item-heading ion-text-wrap">Intensité du flou</div>
-                <ion-select-option value="light">Léger</ion-select-option>
-                <ion-select-option value="medium">Moyen</ion-select-option>
-                <ion-select-option value="strong">Fort</ion-select-option>
-            </ion-select>
-        </ion-item>
+        @if (!isDesktop) {
+            <ion-item class="ion-text-wrap">
+                <ion-select [(ngModel)]="blurIntensity" (ionChange)="blurIntensityChanged()" interface="action-sheet"
+                    [cancelText]="'core.cancel' | translate" [interfaceOptions]="{header: 'Intensité du flou (dock & en-tête)'}">
+                    <div slot="label" class="item-heading ion-text-wrap">Intensité du flou</div>
+                    <ion-select-option value="light">Léger</ion-select-option>
+                    <ion-select-option value="medium">Moyen</ion-select-option>
+                    <ion-select-option value="strong">Fort</ion-select-option>
+                </ion-select>
+            </ion-item>
+        }
         <ion-item>
             <ion-toggle [(ngModel)]="showCategoryBadges" (ionChange)="showCategoryBadgesChanged()">
                 <p class="item-heading ion-text-wrap">Afficher les badges de catégorie</p>

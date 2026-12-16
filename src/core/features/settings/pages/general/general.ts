@@ -82,6 +82,7 @@ export default class CoreSettingsGeneralPage {
     swipeTabs = true;
     scrollToTopButton = true;
     isAndroid = false;
+    readonly isDesktop = CoreSettingsHelper.isDesktopApp();
     displayIframeHelp = false;
 
     protected editorSettingsComponentClass?: Type<unknown>;

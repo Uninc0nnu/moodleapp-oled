@@ -483,20 +483,35 @@ export class CoreSettingsHelperProvider {
         return CoreConfig.get<string>('CoreOledAccentColor', 'orange');
     }
 
+    isDesktopApp(): boolean {
+        const win = window as unknown as { __TAURI__?: unknown; __TAURI_INTERNALS__?: unknown };
+
+        return Boolean(win.__TAURI__ || win.__TAURI_INTERNALS__);
+    }
+
     async loadOledPreferences(): Promise<void> {
+        const isDesktop = this.isDesktopApp();
         CoreOledRuntimePrefs.hapticLevel = await CoreConfig.get<CoreOledHapticLevel>('CoreOledHapticLevel', 'normal');
         CoreOledRuntimePrefs.dockAutoHide = (await CoreConfig.get<number>('CoreOledDockAutoHide', 1)) === 1;
         CoreOledRuntimePrefs.headerAutoHide = (await CoreConfig.get<number>('CoreOledHeaderAutoHide', 1)) === 1;
         document.documentElement.classList.toggle('oled-header-autohide', CoreOledRuntimePrefs.headerAutoHide);
-        CoreOledRuntimePrefs.dockStyle = await CoreConfig.get<CoreOledDockStyle>('CoreOledDockStyle', 'glass');
+        CoreOledRuntimePrefs.dockStyle = isDesktop
+            ? 'classic'
+            : await CoreConfig.get<CoreOledDockStyle>('CoreOledDockStyle', 'glass');
         CoreOledRuntimePrefs.startTab = await CoreConfig.get<string>('CoreOledStartTab', 'courses');
-        CoreOledRuntimePrefs.fontChoice = await CoreConfig.get<CoreOledFontChoice>('CoreOledFontChoice', 'app');
+        CoreOledRuntimePrefs.fontChoice = isDesktop
+            ? 'app'
+            : await CoreConfig.get<CoreOledFontChoice>('CoreOledFontChoice', 'app');
         this.applyFontChoice(CoreOledRuntimePrefs.fontChoice);
-        CoreOledRuntimePrefs.cardRadius = await CoreConfig.get<CoreOledCardRadius>('CoreOledCardRadius', 'normal');
+        CoreOledRuntimePrefs.cardRadius = isDesktop
+            ? 'normal'
+            : await CoreConfig.get<CoreOledCardRadius>('CoreOledCardRadius', 'normal');
         this.applyCardRadius(CoreOledRuntimePrefs.cardRadius);
         CoreOledRuntimePrefs.density = await CoreConfig.get<CoreOledDensity>('CoreOledDensity', 'normal');
         this.applyDensity(CoreOledRuntimePrefs.density);
-        CoreOledRuntimePrefs.blurIntensity = await CoreConfig.get<CoreOledBlurIntensity>('CoreOledBlurIntensity', 'medium');
+        CoreOledRuntimePrefs.blurIntensity = isDesktop
+            ? 'medium'
+            : await CoreConfig.get<CoreOledBlurIntensity>('CoreOledBlurIntensity', 'medium');
         this.applyBlurIntensity(CoreOledRuntimePrefs.blurIntensity);
         CoreOledRuntimePrefs.showCategoryBadges = (await CoreConfig.get<number>('CoreOledShowCategoryBadges', 1)) === 1;
         this.applyShowCategoryBadges(CoreOledRuntimePrefs.showCategoryBadges);
@@ -518,8 +533,9 @@ export class CoreSettingsHelperProvider {
     }
 
     async setCardRadius(radius: CoreOledCardRadius): Promise<void> {
-        CoreOledRuntimePrefs.cardRadius = radius;
-        this.applyCardRadius(radius);
+        const effective = this.isDesktopApp() ? 'normal' : radius;
+        CoreOledRuntimePrefs.cardRadius = effective;
+        this.applyCardRadius(effective);
         await CoreConfig.set('CoreOledCardRadius', radius);
     }
 
@@ -545,8 +561,9 @@ export class CoreSettingsHelperProvider {
     }
 
     async setBlurIntensity(blur: CoreOledBlurIntensity): Promise<void> {
-        CoreOledRuntimePrefs.blurIntensity = blur;
-        this.applyBlurIntensity(blur);
+        const effective = this.isDesktopApp() ? 'medium' : blur;
+        CoreOledRuntimePrefs.blurIntensity = effective;
+        this.applyBlurIntensity(effective);
         await CoreConfig.set('CoreOledBlurIntensity', blur);
     }
 
@@ -598,8 +615,9 @@ export class CoreSettingsHelperProvider {
     }
 
     async setFontChoice(choice: CoreOledFontChoice): Promise<void> {
-        CoreOledRuntimePrefs.fontChoice = choice;
-        this.applyFontChoice(choice);
+        const effective = this.isDesktopApp() ? 'app' : choice;
+        CoreOledRuntimePrefs.fontChoice = effective;
+        this.applyFontChoice(effective);
         await CoreConfig.set('CoreOledFontChoice', choice);
     }
 
@@ -614,7 +632,7 @@ export class CoreSettingsHelperProvider {
     }
 
     async setDockStyle(style: CoreOledDockStyle): Promise<void> {
-        CoreOledRuntimePrefs.dockStyle = style;
+        CoreOledRuntimePrefs.dockStyle = this.isDesktopApp() ? 'classic' : style;
         await CoreConfig.set('CoreOledDockStyle', style);
     }
 
