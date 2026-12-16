@@ -16,7 +16,8 @@
         "height": 780,
         "minWidth": 420,
         "minHeight": 600,
-        "backgroundColor": "#000000"
+        "backgroundColor": "#000000",
+        "additionalBrowserArgs": "--disable-web-security"
       }
     ],
     "security": {

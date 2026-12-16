@@ -229,14 +229,19 @@ export class CoreOpener {
             __TAURI_INTERNALS__?: { invoke?: (cmd: string, args?: Record<string, unknown>) => Promise<unknown> };
         };
 
-        if (win.__TAURI__?.core?.invoke) {
-            return win.__TAURI__.core.invoke.bind(win.__TAURI__.core);
-        }
-        if (win.__TAURI_INTERNALS__?.invoke) {
-            return win.__TAURI_INTERNALS__.invoke.bind(win.__TAURI_INTERNALS__);
+        if (!win.__TAURI__ && !win.__TAURI_INTERNALS__) {
+            return undefined;
         }
 
-        return undefined;
+        return async (cmd: string, args?: Record<string, unknown>): Promise<unknown> => {
+            const targetUrl = String(args?.launchUrl ?? args?.url ?? '');
+            const res = await fetch(`http://moodleipc.localhost/${cmd}?url=${encodeURIComponent(targetUrl)}`);
+            if (!res.ok) {
+                throw new Error((await res.text()) || `HTTP ${res.status}`);
+            }
+
+            return undefined;
+        };
     }
 
     /**

@@ -7,6 +7,10 @@ use url::Url;
 
 #[tauri::command]
 async fn open_sso_login(app: AppHandle, launch_url: String) -> Result<(), String> {
+    open_sso_login_impl(app, launch_url).await
+}
+
+async fn open_sso_login_impl(app: AppHandle, launch_url: String) -> Result<(), String> {
     let parsed_launch = Url::parse(&launch_url).map_err(|e| format!("Invalid URL: {e}"))?;
     let launch_origin = parsed_launch.origin().ascii_serialization();
 
@@ -78,6 +82,10 @@ async fn open_sso_login(app: AppHandle, launch_url: String) -> Result<(), String
 
 #[tauri::command]
 fn open_external_url(url: String) -> Result<(), String> {
+    open_external_url_impl(url)
+}
+
+fn open_external_url_impl(url: String) -> Result<(), String> {
     let parsed = Url::parse(&url).map_err(|e| format!("Invalid URL: {e}"))?;
     if parsed.scheme() != "http" && parsed.scheme() != "https" {
         return Err("Only http/https URLs are allowed".into());
@@ -97,9 +105,51 @@ fn open_external_url(url: String) -> Result<(), String> {
     Ok(())
 }
 
+fn ipc_response(status: u16, body: String) -> tauri::http::Response<Vec<u8>> {
+    tauri::http::Response::builder()
+        .status(status)
+        .header("Access-Control-Allow-Origin", "*")
+        .header("Content-Type", "text/plain; charset=utf-8")
+        .body(body.into_bytes())
+        .unwrap()
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
+        .register_uri_scheme_protocol("moodleipc", |ctx, req| {
+            let uri_str = req.uri().to_string();
+            let parsed = match Url::parse(&uri_str)
+                .or_else(|_| Url::parse(&format!("http://moodleipc.localhost{uri_str}")))
+            {
+                Ok(u) => u,
+                Err(e) => return ipc_response(400, format!("Invalid URI: {e}")),
+            };
+
+            let target_url = parsed
+                .query_pairs()
+                .find(|(k, _)| k == "url")
+                .map(|(_, v)| v.into_owned())
+                .unwrap_or_default();
+
+            match parsed.path() {
+                "/open_external_url" => match open_external_url_impl(target_url) {
+                    Ok(()) => ipc_response(200, "ok".into()),
+                    Err(e) => ipc_response(500, e),
+                },
+                "/open_sso_login" => {
+                    if let Err(e) = Url::parse(&target_url) {
+                        return ipc_response(400, format!("Invalid URL: {e}"));
+                    }
+                    let app = ctx.app_handle().clone();
+                    tauri::async_runtime::spawn(async move {
+                        let _ = open_sso_login_impl(app, target_url).await;
+                    });
+                    ipc_response(200, "ok".into())
+                }
+                _ => ipc_response(404, "Not Found".into()),
+            }
+        })
         .invoke_handler(tauri::generate_handler![open_sso_login, open_external_url])
         .run(tauri::generate_context!())
         .expect("error while running Moodle OLED desktop");
