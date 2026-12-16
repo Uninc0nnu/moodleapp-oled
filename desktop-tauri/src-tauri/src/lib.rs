@@ -30,6 +30,7 @@ async fn open_sso_login_impl(app: AppHandle, launch_url: String) -> Result<(), S
     )
     .title("Connexion Moodle / CAS")
     .inner_size(520.0, 720.0)
+    .additional_browser_args("--disable-web-security")
     .on_navigation(move |nav_url| {
         let url_str = nav_url.as_str().to_string();
 
@@ -95,8 +96,17 @@ fn open_external_url_impl(url: String) -> Result<(), String> {
     {
         use std::os::windows::process::CommandExt;
         const CREATE_NO_WINDOW: u32 = 0x08000000;
-        std::process::Command::new("explorer.exe")
-            .arg(parsed.as_str())
+        let escaped = parsed.as_str().replace('\'', "''");
+        let ps_cmd = format!("Start-Process '{escaped}'");
+        std::process::Command::new("powershell.exe")
+            .args([
+                "-NoProfile",
+                "-NonInteractive",
+                "-WindowStyle",
+                "Hidden",
+                "-Command",
+                &ps_cmd,
+            ])
             .creation_flags(CREATE_NO_WINDOW)
             .spawn()
             .map_err(|e| format!("Failed to open browser: {e}"))?;
@@ -143,7 +153,13 @@ pub fn run() {
                     }
                     let app = ctx.app_handle().clone();
                     tauri::async_runtime::spawn(async move {
-                        let _ = open_sso_login_impl(app, target_url).await;
+                        if let Err(e) = open_sso_login_impl(app.clone(), target_url).await {
+                            if let Some(main_win) = app.get_webview_window("main") {
+                                if let Ok(serialized) = serde_json::to_string(&format!("Erreur SSO: {e}")) {
+                                    let _ = main_win.eval(&format!("alert({serialized});"));
+                                }
+                            }
+                        }
                     });
                     ipc_response(200, "ok".into())
                 }
