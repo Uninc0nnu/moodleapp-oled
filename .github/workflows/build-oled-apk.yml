@@ -277,12 +277,15 @@ jobs:
           "
 
       - name: Build Angular desktop frontend (with wa-sqlite emulator)
+        shell: pwsh
         env:
           NODE_OPTIONS: "--max-old-space-size=8192"
           NODE_ENV: "production"
         run: |
           npm run ionic:build:before
+          node -e "require('./scripts/copy-assets.js')({ project: { dir: process.cwd(), srcDir: process.cwd() + '/src' } })"
           npx ng build --configuration=desktop
+          if (-not (Test-Path "www/assets/lib/wa-sqlite/wa-sqlite-async.wasm")) { throw "Missing wa-sqlite-async.wasm in www!" }
 
       - name: Build Tauri Windows installer (.exe)
         working-directory: desktop-tauri
