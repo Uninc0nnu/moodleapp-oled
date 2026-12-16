@@ -573,6 +573,25 @@ export class CoreSettingsHelperProvider {
                     background: #e81123;
                     color: #ffffff;
                 }
+                html.oled-desktop-frameless,
+                html.oled-desktop-frameless * {
+                    scrollbar-width: none !important;
+                    -ms-overflow-style: none !important;
+                }
+                html.oled-desktop-frameless *::-webkit-scrollbar {
+                    display: none !important;
+                    width: 0 !important;
+                    height: 0 !important;
+                }
+                html.oled-desktop-frameless ion-content::part(scroll) {
+                    scrollbar-width: none !important;
+                    -ms-overflow-style: none !important;
+                }
+                html.oled-desktop-frameless ion-content::part(scroll)::-webkit-scrollbar {
+                    display: none !important;
+                    width: 0 !important;
+                    height: 0 !important;
+                }
             `;
             document.head.appendChild(style);
         }
