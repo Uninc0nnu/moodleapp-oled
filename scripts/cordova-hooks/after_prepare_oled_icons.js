@@ -86,7 +86,7 @@ module.exports = function (context) {
     manifest = manifest.replace(launcherFilterRegex, '');
 
     const aliases = ALL_PRESETS.map((preset) => {
-        const enabled = preset === 'orange' ? 'true' : 'false';
+        const enabled = preset === 'sorbonne' ? 'true' : 'false';
         const icon = preset === 'orange' ? '@mipmap/ic_launcher' : `@mipmap/ic_launcher_${preset}`;
         const themeAttr = preset === 'orange' ? '' : `\n            android:theme="@style/Theme.App.SplashScreen.${capitalize(preset)}"`;
         return `        <activity-alias
