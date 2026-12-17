@@ -25,7 +25,8 @@ import java.util.List;
 public class OledIconPlugin extends CordovaPlugin {
 
     private static final List<String> PRESETS = Arrays.asList(
-        "orange", "sorbonne", "cyan", "violet", "emerald", "rose"
+        "orange", "sorbonne", "cyan", "violet", "emerald", "rose",
+        "orange_light", "sorbonne_light", "cyan_light", "violet_light", "emerald_light", "rose_light"
     );
 
     @Override
@@ -103,7 +104,9 @@ public class OledIconPlugin extends CordovaPlugin {
             int state = preset.equals(activePreset)
                 ? PackageManager.COMPONENT_ENABLED_STATE_ENABLED
                 : PackageManager.COMPONENT_ENABLED_STATE_DISABLED;
-            pm.setComponentEnabledSetting(cn, state, PackageManager.DONT_KILL_APP);
+            if (pm.getComponentEnabledSetting(cn) != state) {
+                pm.setComponentEnabledSetting(cn, state, PackageManager.DONT_KILL_APP);
+            }
         }
     }
 
@@ -111,6 +114,12 @@ public class OledIconPlugin extends CordovaPlugin {
         if (s == null || s.isEmpty()) {
             return s;
         }
-        return Character.toUpperCase(s.charAt(0)) + s.substring(1);
+        StringBuilder sb = new StringBuilder();
+        for (String part : s.split("_")) {
+            if (!part.isEmpty()) {
+                sb.append(Character.toUpperCase(part.charAt(0))).append(part.substring(1));
+            }
+        }
+        return sb.toString();
     }
 }

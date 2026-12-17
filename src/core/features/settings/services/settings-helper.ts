@@ -483,6 +483,40 @@ export class CoreSettingsHelperProvider {
         return CoreConfig.get<string>('CoreOledAccentColor', 'orange');
     }
 
+    protected lastSyncedAndroidIcon?: string;
+
+    /**
+     * Sync Android launcher icon with current accent color and light/dark theme.
+     */
+    syncAndroidLauncherIcon(accentId?: string): void {
+        if (this.isDesktopApp()) {
+            return;
+        }
+
+        const oledIcon = (window as unknown as {
+            cordova?: { plugins?: { OledIcon?: { setIcon?: (preset: string) => void } } };
+        }).cordova?.plugins?.OledIcon;
+        if (!oledIcon?.setIcon) {
+            return;
+        }
+
+        const apply = (accent: string): void => {
+            const isDark = document.documentElement.classList.contains('dark');
+            const target = isDark ? accent : `${accent}_light`;
+            if (this.lastSyncedAndroidIcon === target) {
+                return;
+            }
+            this.lastSyncedAndroidIcon = target;
+            oledIcon.setIcon?.(target);
+        };
+
+        if (accentId) {
+            apply(accentId);
+        } else {
+            this.getAccentColor().then(apply).catch(() => {});
+        }
+    }
+
     isDesktopApp(): boolean {
         const win = window as unknown as { __TAURI__?: unknown; __TAURI_INTERNALS__?: unknown };
 
@@ -519,6 +553,8 @@ export class CoreSettingsHelperProvider {
         CoreOledRuntimePrefs.scrollToTopButton = (await CoreConfig.get<number>('CoreOledScrollToTopButton', 1)) === 1;
         if (isDesktop) {
             this.setupDesktopWindowControls();
+        } else {
+            this.syncAndroidLauncherIcon();
         }
     }
 

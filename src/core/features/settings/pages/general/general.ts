@@ -279,6 +279,7 @@ export default class CoreSettingsGeneralPage {
 
         CoreSettingsHelper.setColorScheme(this.selectedScheme);
         CoreConfig.set(CoreConfigSettingKey.COLOR_SCHEME, this.selectedScheme);
+        setTimeout(() => CoreSettingsHelper.syncAndroidLauncherIcon(this.selectedAccentColor), 50);
     }
 
     /**
@@ -288,8 +289,7 @@ export default class CoreSettingsGeneralPage {
         this.selectedAccentColor = accentId;
         CoreSettingsHelper.applyAccentColor(accentId);
         CoreConfig.set('CoreOledAccentColor', accentId);
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        (window as any).cordova?.plugins?.OledIcon?.setIcon?.(accentId);
+        CoreSettingsHelper.syncAndroidLauncherIcon(accentId);
     }
 
     hapticLevelChanged(): void {
