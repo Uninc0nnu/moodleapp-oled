@@ -341,6 +341,15 @@ jobs:
         if: steps.cache-node-modules.outputs.cache-hit != 'true'
         run: npm install --no-audit --no-fund
 
+      - name: Cache Angular build cache
+        uses: actions/cache@v6
+        with:
+          path: .angular/cache
+          key: angular-cache-win-${{ hashFiles('package-lock.json') }}-${{ github.sha }}
+          restore-keys: |
+            angular-cache-win-${{ hashFiles('package-lock.json') }}-
+            angular-cache-win-
+
       - name: Fetch French langpack (fr.json)
         shell: pwsh
         run: |
