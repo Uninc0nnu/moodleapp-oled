@@ -33,11 +33,13 @@
                 </ion-segment-button>
             </ion-segment>
         </ion-item>
-        <ion-item>
-            <ion-toggle [(ngModel)]="pinchToZoom" (ionChange)="pinchToZoomChanged($event)">
-                <p class="item-heading ion-text-wrap">{{ 'core.settings.enablepinchtozoom' | translate }}</p>
-            </ion-toggle>
-        </ion-item>
+        @if (!isDesktop) {
+            <ion-item>
+                <ion-toggle [(ngModel)]="pinchToZoom" (ionChange)="pinchToZoomChanged($event)">
+                    <p class="item-heading ion-text-wrap">{{ 'core.settings.enablepinchtozoom' | translate }}</p>
+                </ion-toggle>
+            </ion-item>
+        }
         @if (colorSchemes.length > 0) {
             <ion-item class="ion-text-wrap core-settings-general-color-scheme">
                 <ion-select [(ngModel)]="selectedScheme" (ionChange)="colorSchemeChanged($event)" interface="action-sheet"
@@ -77,26 +79,28 @@
                 </div>
             </ion-label>
         </ion-item>
-        <ion-item class="ion-text-wrap">
-            <ion-select [(ngModel)]="hapticLevel" (ionChange)="hapticLevelChanged()" interface="action-sheet"
-                [cancelText]="'core.cancel' | translate" [interfaceOptions]="{header: 'Retour haptique'}">
-                <div slot="label" class="item-heading ion-text-wrap">Retour haptique</div>
-                <ion-select-option value="off">Désactivé</ion-select-option>
-                <ion-select-option value="light">Léger</ion-select-option>
-                <ion-select-option value="normal">Normal</ion-select-option>
-                <ion-select-option value="strong">Fort</ion-select-option>
-            </ion-select>
-        </ion-item>
-        <ion-item>
-            <ion-toggle [(ngModel)]="dockAutoHide" (ionChange)="dockAutoHideChanged()">
-                <p class="item-heading ion-text-wrap">Masquer le dock au défilement</p>
-            </ion-toggle>
-        </ion-item>
-        <ion-item>
-            <ion-toggle [(ngModel)]="headerAutoHide" (ionChange)="headerAutoHideChanged()">
-                <p class="item-heading ion-text-wrap">Masquer l'en-tête au défilement</p>
-            </ion-toggle>
-        </ion-item>
+        @if (!isDesktop) {
+            <ion-item class="ion-text-wrap">
+                <ion-select [(ngModel)]="hapticLevel" (ionChange)="hapticLevelChanged()" interface="action-sheet"
+                    [cancelText]="'core.cancel' | translate" [interfaceOptions]="{header: 'Retour haptique'}">
+                    <div slot="label" class="item-heading ion-text-wrap">Retour haptique</div>
+                    <ion-select-option value="off">Désactivé</ion-select-option>
+                    <ion-select-option value="light">Léger</ion-select-option>
+                    <ion-select-option value="normal">Normal</ion-select-option>
+                    <ion-select-option value="strong">Fort</ion-select-option>
+                </ion-select>
+            </ion-item>
+            <ion-item>
+                <ion-toggle [(ngModel)]="dockAutoHide" (ionChange)="dockAutoHideChanged()">
+                    <p class="item-heading ion-text-wrap">Masquer le dock au défilement</p>
+                </ion-toggle>
+            </ion-item>
+            <ion-item>
+                <ion-toggle [(ngModel)]="headerAutoHide" (ionChange)="headerAutoHideChanged()">
+                    <p class="item-heading ion-text-wrap">Masquer l'en-tête au défilement</p>
+                </ion-toggle>
+            </ion-item>
+        }
         @if (!isDesktop) {
             <ion-item class="ion-text-wrap">
                 <ion-select [(ngModel)]="fontChoice" (ionChange)="fontChoiceChanged()" interface="action-sheet"

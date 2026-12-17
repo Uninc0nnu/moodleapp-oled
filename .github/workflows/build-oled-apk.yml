@@ -53,7 +53,7 @@ jobs:
           if [ -n "$LAST_TAG" ]; then
             ASSETS=$(gh release view "$LAST_TAG" --repo "${{ github.repository }}" --json assets --jq '.assets[].name')
             echo "$ASSETS" | grep -qx "moodle-oled.apk" && HAS_APK=true
-            echo "$ASSETS" | grep -qx "moodle-oled-windows-setup.exe" && HAS_WIN=true
+            (echo "$ASSETS" | grep -qx "moodle-desktop-windows-setup.exe" || echo "$ASSETS" | grep -qx "moodle-oled-windows-setup.exe") && HAS_WIN=true
           fi
 
           if [ "$INPUT_PLATFORMS" = "both" ]; then
@@ -397,13 +397,13 @@ jobs:
         run: |
           $exe = Get-ChildItem "desktop-tauri/src-tauri/target/release/bundle/nsis/*.exe" | Select-Object -First 1
           if (-not $exe) { throw "NSIS installer not found!" }
-          Copy-Item $exe.FullName "moodle-oled-windows-setup.exe" -Force
+          Copy-Item $exe.FullName "moodle-desktop-windows-setup.exe" -Force
 
       - name: Upload Windows installer artifact
         uses: actions/upload-artifact@v7
         with:
           name: moodle-oled-windows
-          path: moodle-oled-windows-setup.exe
+          path: moodle-desktop-windows-setup.exe
 
   release:
     needs: [detect-changes, build-android, build-windows]
@@ -447,6 +447,10 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           mkdir -p release-assets
+          gh release download "${{ needs.detect-changes.outputs.last_tag }}" \
+            --repo "${{ github.repository }}" \
+            --pattern "moodle-desktop-windows-setup.exe" \
+            --dir release-assets || \
           gh release download "${{ needs.detect-changes.outputs.last_tag }}" \
             --repo "${{ github.repository }}" \
             --pattern "moodle-oled-windows-setup.exe" \
