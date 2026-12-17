@@ -279,7 +279,6 @@ export default class CoreSettingsGeneralPage {
 
         CoreSettingsHelper.setColorScheme(this.selectedScheme);
         CoreConfig.set(CoreConfigSettingKey.COLOR_SCHEME, this.selectedScheme);
-        setTimeout(() => CoreSettingsHelper.syncAndroidLauncherIcon(this.selectedAccentColor), 50);
     }
 
     /**

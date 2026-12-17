@@ -553,8 +553,6 @@ export class CoreSettingsHelperProvider {
         CoreOledRuntimePrefs.scrollToTopButton = (await CoreConfig.get<number>('CoreOledScrollToTopButton', 1)) === 1;
         if (isDesktop) {
             this.setupDesktopWindowControls();
-        } else {
-            this.syncAndroidLauncherIcon();
         }
     }
 
