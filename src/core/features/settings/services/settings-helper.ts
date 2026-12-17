@@ -447,7 +447,79 @@ export class CoreSettingsHelperProvider {
      *
      * @param colorScheme Name of the color scheme.
      */
+    protected themeTransitionTimer?: ReturnType<typeof setTimeout>;
+    protected androidPrefetchScheduled = false;
+
+    protected enableThemeTransitionBriefly(): void {
+        if (this.isDesktopApp()) {
+            return;
+        }
+        if (!document.getElementById('oled-theme-transition-style')) {
+            const style = document.createElement('style');
+            style.id = 'oled-theme-transition-style';
+            style.textContent = `
+                html.oled-theme-transition,
+                html.oled-theme-transition body,
+                html.oled-theme-transition ion-content,
+                html.oled-theme-transition ion-toolbar,
+                html.oled-theme-transition ion-card,
+                html.oled-theme-transition ion-item,
+                html.oled-theme-transition ion-tab-bar {
+                    transition: background-color 0.28s ease, color 0.28s ease, border-color 0.28s ease !important;
+                }
+            `;
+            document.head.appendChild(style);
+        }
+        document.documentElement.classList.add('oled-theme-transition');
+        if (this.themeTransitionTimer) {
+            clearTimeout(this.themeTransitionTimer);
+        }
+        this.themeTransitionTimer = setTimeout(() => {
+            document.documentElement.classList.remove('oled-theme-transition');
+        }, 320);
+    }
+
+    /**
+     * Warm up courses & notifications in the background after first screen render (Android only).
+     */
+    scheduleAndroidBackgroundPrefetch(): void {
+        if (this.isDesktopApp() || this.androidPrefetchScheduled) {
+            return;
+        }
+        this.androidPrefetchScheduled = true;
+
+        const run = async (): Promise<void> => {
+            try {
+                const { CoreCourses } = await import('@features/courses/services/courses');
+                await CoreCourses.getUserCourses(false).catch(() => {});
+            } catch {
+                // Ignore background prefetch errors.
+            }
+            try {
+                const { AddonNotifications } = await import('@addons/notifications/services/notifications');
+                await AddonNotifications.getNotifications({}).catch(() => {});
+            } catch {
+                // Ignore background prefetch errors.
+            }
+        };
+
+        const idle = (window as unknown as { requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => void })
+            .requestIdleCallback;
+        if (idle) {
+            idle(() => {
+                setTimeout(() => {
+                    run();
+                }, 600);
+            }, { timeout: 2500 });
+        } else {
+            setTimeout(() => {
+                run();
+            }, 1500);
+        }
+    }
+
     setColorScheme(colorScheme: CoreColorScheme): void {
+        this.enableThemeTransitionBriefly();
         this.currentColorScheme = colorScheme;
         if (colorScheme === CoreColorScheme.SYSTEM && this.prefersDark) {
             this.toggleDarkMode(this.prefersDark.matches);

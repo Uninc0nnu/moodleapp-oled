@@ -288,6 +288,7 @@ export default class CoreMainMenuPage implements OnInit, OnDestroy {
 
         // Global haptic feedback on interactive button/item taps across the app.
         CoreSettingsHelper.loadOledPreferences();
+        CoreSettingsHelper.scheduleAndroidBackgroundPrefetch();
         this.pointerDownListener = (ev: PointerEvent) => {
             const el = (ev.target as HTMLElement | null)?.closest(
                 'button, a, ion-button, ion-tab-button, ion-item[button], ion-toggle, ion-checkbox, ion-radio, ion-segment-button, ion-back-button, [role="button"]',
