@@ -288,7 +288,6 @@ export default class CoreSettingsGeneralPage {
         this.selectedAccentColor = accentId;
         CoreSettingsHelper.applyAccentColor(accentId);
         CoreConfig.set('CoreOledAccentColor', accentId);
-        CoreSettingsHelper.syncAndroidLauncherIcon(accentId);
     }
 
     hapticLevelChanged(): void {
