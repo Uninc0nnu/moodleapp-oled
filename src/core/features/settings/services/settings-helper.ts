@@ -501,13 +501,11 @@ export class CoreSettingsHelperProvider {
         }
 
         const apply = (accent: string): void => {
-            const isDark = document.documentElement.classList.contains('dark');
-            const target = isDark ? accent : `${accent}_light`;
-            if (this.lastSyncedAndroidIcon === target) {
+            if (this.lastSyncedAndroidIcon === accent) {
                 return;
             }
-            this.lastSyncedAndroidIcon = target;
-            oledIcon.setIcon?.(target);
+            this.lastSyncedAndroidIcon = accent;
+            oledIcon.setIcon?.(accent);
         };
 
         if (accentId) {

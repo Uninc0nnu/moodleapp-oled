@@ -19,9 +19,17 @@ module.exports = function (context) {
         return;
     }
 
-    // 1. Copy mipmap icon variants and adaptive icon XMLs
+    // 1. Copy mipmap icon variants and adaptive icon XMLs (white background + accent color)
     const anydpiDir = path.join(androidRes, 'mipmap-anydpi-v26');
     fs.mkdirSync(anydpiDir, { recursive: true });
+
+    const defaultOrangeXml = `<?xml version="1.0" encoding="utf-8"?>
+<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+    <background android:drawable="@android:color/white" />
+    <foreground android:drawable="@mipmap/ic_launcher_foreground" />
+</adaptive-icon>
+`;
+    fs.writeFileSync(path.join(anydpiDir, 'ic_launcher.xml'), defaultOrangeXml, 'utf8');
 
     for (const preset of PRESETS) {
         const variantDir = path.join(root, 'resources/android/icon-variants', preset);
@@ -43,36 +51,19 @@ module.exports = function (context) {
 
         const adaptiveXml = `<?xml version="1.0" encoding="utf-8"?>
 <adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
-    <background android:drawable="@color/background" />
+    <background android:drawable="@android:color/white" />
     <foreground android:drawable="@mipmap/ic_launcher_${preset}_foreground" />
 </adaptive-icon>
 `;
         fs.writeFileSync(path.join(anydpiDir, `ic_launcher_${preset}.xml`), adaptiveXml, 'utf8');
     }
 
-    // 1b. Generate light-mode (white background) adaptive icon XMLs for all presets
-    for (const preset of ALL_PRESETS) {
-        const fg = preset === 'orange' ? '@mipmap/ic_launcher_foreground' : `@mipmap/ic_launcher_${preset}_foreground`;
-        const lightXml = `<?xml version="1.0" encoding="utf-8"?>
-<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
-    <background android:drawable="@android:color/white" />
-    <foreground android:drawable="${fg}" />
-</adaptive-icon>
-`;
-        fs.writeFileSync(path.join(anydpiDir, `ic_launcher_${preset}_light.xml`), lightXml, 'utf8');
-    }
-
     // 2. Generate per-preset splash screen themes (Android 12+ windowSplashScreenAnimatedIcon)
     const valuesDir = path.join(androidRes, 'values');
     fs.mkdirSync(valuesDir, { recursive: true });
-    const splashStyles = [
-        ...PRESETS.map((preset) => `    <style name="Theme.App.SplashScreen.${capitalize(preset)}" parent="Theme.App.SplashScreen">
+    const splashStyles = PRESETS.map((preset) => `    <style name="Theme.App.SplashScreen.${capitalize(preset)}" parent="Theme.App.SplashScreen">
         <item name="windowSplashScreenAnimatedIcon">@mipmap/ic_launcher_${preset}</item>
-    </style>`),
-        ...ALL_PRESETS.map((preset) => `    <style name="Theme.App.SplashScreen.${capitalize(preset)}Light" parent="Theme.App.SplashScreen">
-        <item name="windowSplashScreenAnimatedIcon">@mipmap/ic_launcher_${preset}_light</item>
-    </style>`),
-    ].join('\n');
+    </style>`).join('\n');
     fs.writeFileSync(
         path.join(valuesDir, 'oled_splash_themes.xml'),
         `<?xml version="1.0" encoding="utf-8"?>\n<resources>\n${splashStyles}\n</resources>\n`,
@@ -94,12 +85,7 @@ module.exports = function (context) {
     // Remove MAIN/LAUNCHER from MainActivity (keep other intent-filters like deep links)
     manifest = manifest.replace(launcherFilterRegex, '');
 
-    const ALL_ALIASES = [
-        ...ALL_PRESETS,
-        ...ALL_PRESETS.map((p) => `${p}_light`),
-    ];
-
-    const aliases = ALL_ALIASES.map((preset) => {
+    const aliases = ALL_PRESETS.map((preset) => {
         const enabled = preset === 'orange' ? 'true' : 'false';
         const icon = preset === 'orange' ? '@mipmap/ic_launcher' : `@mipmap/ic_launcher_${preset}`;
         const themeAttr = preset === 'orange' ? '' : `\n            android:theme="@style/Theme.App.SplashScreen.${capitalize(preset)}"`;

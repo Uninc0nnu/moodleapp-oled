@@ -25,8 +25,7 @@ import java.util.List;
 public class OledIconPlugin extends CordovaPlugin {
 
     private static final List<String> PRESETS = Arrays.asList(
-        "orange", "sorbonne", "cyan", "violet", "emerald", "rose",
-        "orange_light", "sorbonne_light", "cyan_light", "violet_light", "emerald_light", "rose_light"
+        "orange", "sorbonne", "cyan", "violet", "emerald", "rose"
     );
 
     @Override
