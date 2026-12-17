@@ -497,7 +497,7 @@ export class CoreSettingsHelperProvider {
             }
             try {
                 const { AddonNotifications } = await import('@addons/notifications/services/notifications');
-                await AddonNotifications.getNotifications({}).catch(() => {});
+                await AddonNotifications.getUnreadNotificationsCount().catch(() => {});
             } catch {
                 // Ignore background prefetch errors.
             }
