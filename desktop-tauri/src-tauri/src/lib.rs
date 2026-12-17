@@ -196,5 +196,5 @@ pub fn run() {
         })
         .invoke_handler(tauri::generate_handler![open_sso_login, open_external_url])
         .run(tauri::generate_context!())
-        .expect("error while running Moodle OLED desktop");
+        .expect("error while running Moodle Desktop");
 }
