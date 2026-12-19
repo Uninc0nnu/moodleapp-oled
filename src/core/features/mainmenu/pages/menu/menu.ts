@@ -118,11 +118,31 @@ export default class CoreMainMenuPage implements OnInit, OnDestroy {
             .pipe(filter(event => event instanceof NavigationEnd))
             .subscribe(() => {
                 this.isMainScreen.set(!this.mainTabs().outlet?.canGoBack());
-                this.dockHidden.set(false);
                 this.showScrollToTop.set(false);
                 document.documentElement.classList.remove('oled-header-hidden');
-                this.lastScrollTop = 0;
-                setTimeout(() => this.enableIonScrollEvents(), 200);
+                setTimeout(() => {
+                    this.enableIonScrollEvents();
+                    const active = this.hostElement.querySelector(
+                        '.ion-page:not(.ion-page-hidden) > ion-content',
+                    ) as (HTMLElement & { getScrollElement?: () => Promise<HTMLElement> }) | null;
+                    if (CoreOledRuntimePrefs.dockAutoHide && active?.getScrollElement) {
+                        active.getScrollElement().then((el) => {
+                            const top = el?.scrollTop ?? 0;
+                            this.lastScrollTop = top;
+                            if (top > 20) {
+                                this.dockHidden.set(true);
+                            } else {
+                                this.dockHidden.set(false);
+                            }
+                        }).catch(() => {
+                            this.dockHidden.set(false);
+                            this.lastScrollTop = 0;
+                        });
+                    } else {
+                        this.dockHidden.set(false);
+                        this.lastScrollTop = 0;
+                    }
+                }, 200);
             });
 
         if (CorePlatform.isIOS()) {
