@@ -66,9 +66,8 @@ export default class CoreMainMenuPage implements OnInit, OnDestroy {
 
     readonly tabsPlacement = signal<CoreMainMenuPlacement>(CoreMainMenuPlacement.BOTTOM);
     readonly isMainScreen = signal(false);
-    readonly visibility = computed(() => {
+    readonly visibility = computed<'' | 'visible' | 'hidden'>(() => {
         const tabsPlacement = this.tabsPlacement();
-        const isMainScreen = this.isMainScreen();
 
         const visibility = tabsPlacement === CoreMainMenuPlacement.SIDE
             ? ''
