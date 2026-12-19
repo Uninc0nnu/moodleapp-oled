@@ -72,7 +72,7 @@ export default class CoreMainMenuPage implements OnInit, OnDestroy {
 
         const visibility = tabsPlacement === CoreMainMenuPlacement.SIDE
             ? ''
-            : (isMainScreen ? 'visible' : 'hidden');
+            : 'visible';
 
         return visibility;
     });
