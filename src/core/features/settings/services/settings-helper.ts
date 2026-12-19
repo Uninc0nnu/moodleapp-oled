@@ -491,7 +491,18 @@ export class CoreSettingsHelperProvider {
         const run = async (): Promise<void> => {
             try {
                 const { CoreCourses } = await import('@features/courses/services/courses');
-                await CoreCourses.getUserCourses(false).catch(() => {});
+                const courses = await CoreCourses.getUserCourses(false).catch(() => []);
+                if (Array.isArray(courses) && courses.length > 0) {
+                    const { CoreCourse } = await import('@features/course/services/course');
+                    // Prefetch course structure (sections & modules list) in small batches for instant open.
+                    const batchSize = 3;
+                    for (let i = 0; i < courses.length; i += batchSize) {
+                        const batch = courses.slice(i, i + batchSize);
+                        await Promise.all(
+                            batch.map(course => CoreCourse.getSections(course.id).catch(() => [])),
+                        );
+                    }
+                }
             } catch {
                 // Ignore background prefetch errors.
             }
