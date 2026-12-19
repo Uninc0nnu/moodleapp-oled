@@ -92,6 +92,30 @@
                 </div>
             </div>
 
+            @if (timetableData && filteredSlots().length > 0) {
+                @let hours = totalHoursSummary();
+                <div class="oled-tt-hours-card">
+                    <div class="oled-tt-hours-top">
+                        <span class="oled-tt-hours-label">Volume horaire</span>
+                        <span class="oled-tt-hours-total">
+                            {{ hours.total }} / sem.
+                            @if (hours.day !== null) {
+                                <span class="oled-tt-hours-day">· {{ selectedDay.slice(0, 3) }} : {{ hours.day }}</span>
+                            }
+                        </span>
+                    </div>
+                    @if (hours.byType.length > 0) {
+                        <div class="oled-tt-hours-pills">
+                            @for (item of hours.byType; track item.label) {
+                                <span class="oled-tt-hours-pill" [class]="'type-' + item.cls">
+                                    {{ item.label }} : {{ item.value }}
+                                </span>
+                            }
+                        </div>
+                    }
+                </div>
+            }
+
             <div class="oled-tt-class-input-row">
                 <ion-input [(ngModel)]="manualGroupInput" placeholder="Ta classe {{ selectedSemester }} (ex. MI-4B)"
                     (keyup.enter)="applyManualGroup()" clearInput="true" />

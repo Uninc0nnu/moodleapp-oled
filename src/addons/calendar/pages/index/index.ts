@@ -431,6 +431,58 @@ export default class AddonCalendarIndexPage implements OnInit, OnDestroy {
         return this.cachedSlotsByDay[day] || [];
     }
 
+    formatDurationMinutes(totalMinutes: number): string {
+        const mins = Math.max(0, Math.round(totalMinutes));
+        const h = Math.floor(mins / 60);
+        const m = mins % 60;
+        if (m === 0) {
+            return `${h}h`;
+        }
+
+        return `${h}h${m < 10 ? '0' : ''}${m}`;
+    }
+
+    totalHoursSummary(): { total: string; day: string | null; byType: { label: string; value: string; cls: string }[] } {
+        const slots = this.filteredSlots();
+        let totalMins = 0;
+        const typeMins: Record<string, number> = { CS: 0, TD: 0, TME: 0, TP: 0, REM: 0, OTHER: 0 };
+
+        for (const s of slots) {
+            const dur = Math.max(0, s.endMinutes - s.startMinutes);
+            totalMins += dur;
+            typeMins[s.type] = (typeMins[s.type] || 0) + dur;
+        }
+
+        let dayStr: string | null = null;
+        if (this.selectedDay !== 'ALL') {
+            const dayMins = this.slotsForDay(this.selectedDay).reduce(
+                (acc, s) => acc + Math.max(0, s.endMinutes - s.startMinutes),
+                0,
+            );
+            dayStr = this.formatDurationMinutes(dayMins);
+        }
+
+        const tmeTpMins = (typeMins['TME'] || 0) + (typeMins['TP'] || 0);
+        const byType: { label: string; value: string; cls: string }[] = [];
+        if (typeMins['CS'] > 0) {
+            byType.push({ label: 'Cours', value: this.formatDurationMinutes(typeMins['CS']), cls: 'cs' });
+        }
+        if (typeMins['TD'] > 0) {
+            byType.push({ label: 'TD', value: this.formatDurationMinutes(typeMins['TD']), cls: 'td' });
+        }
+        if (tmeTpMins > 0) {
+            byType.push({ label: 'TME/TP', value: this.formatDurationMinutes(tmeTpMins), cls: 'tme' });
+        }
+        if (typeMins['REM'] > 0) {
+            byType.push({ label: 'Rem.', value: this.formatDurationMinutes(typeMins['REM']), cls: 'rem' });
+        }
+        if (typeMins['OTHER'] > 0) {
+            byType.push({ label: 'Autre', value: this.formatDurationMinutes(typeMins['OTHER']), cls: 'other' });
+        }
+
+        return { total: this.formatDurationMinutes(totalMins), day: dayStr, byType };
+    }
+
     openTimetableSlot(slot: TimetableSlot): void {
         if (this.timetableEditMode) {
             this.openEditSlot(slot);

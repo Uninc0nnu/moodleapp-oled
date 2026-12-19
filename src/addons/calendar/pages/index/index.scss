@@ -38,6 +38,76 @@
     }
 }
 
+.oled-tt-hours-card {
+    padding: 10px 14px;
+    margin-bottom: 12px;
+    border-radius: var(--oled-radius, 14px);
+    background: var(--ion-card-background, var(--ion-item-background, #ffffff));
+    border: 1px solid var(--ion-border-color, rgba(128, 128, 128, 0.25));
+
+    .oled-tt-hours-top {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+    }
+
+    .oled-tt-hours-label {
+        font-size: 0.78rem;
+        font-weight: 600;
+        opacity: 0.75;
+    }
+
+    .oled-tt-hours-total {
+        font-size: 0.9rem;
+        font-weight: 700;
+        color: var(--ion-color-primary);
+    }
+
+    .oled-tt-hours-day {
+        font-weight: 600;
+        opacity: 0.85;
+        color: var(--ion-text-color);
+        font-size: 0.8rem;
+    }
+
+    .oled-tt-hours-pills {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+        margin-top: 8px;
+    }
+
+    .oled-tt-hours-pill {
+        font-size: 0.72rem;
+        font-weight: 700;
+        padding: 2px 8px;
+        border-radius: 999px;
+        background: rgba(var(--ion-color-primary-rgb), 0.14);
+        color: var(--ion-color-primary);
+
+        &.type-cs {
+            background: rgba(168, 85, 247, 0.16);
+            color: #a855f7;
+        }
+
+        &.type-tme {
+            background: rgba(16, 185, 129, 0.16);
+            color: #10b981;
+        }
+
+        &.type-rem {
+            background: rgba(244, 63, 94, 0.16);
+            color: #f43f5e;
+        }
+
+        &.type-other {
+            background: rgba(128, 128, 128, 0.16);
+            color: var(--ion-text-color);
+        }
+    }
+}
+
 .oled-tt-class-input-row {
     display: flex;
     align-items: center;
