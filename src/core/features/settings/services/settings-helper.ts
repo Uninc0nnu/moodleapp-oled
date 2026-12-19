@@ -493,6 +493,15 @@ export class CoreSettingsHelperProvider {
                 const { CoreCourses } = await import('@features/courses/services/courses');
                 const courses = await CoreCourses.getUserCourses(false).catch(() => []);
                 if (Array.isArray(courses) && courses.length > 0) {
+                    // Warm up course cover images in WebView cache.
+                    for (const course of courses) {
+                        const imgUrl = (course as { courseimage?: string }).courseimage;
+                        if (imgUrl) {
+                            const img = new Image();
+                            img.src = imgUrl;
+                        }
+                    }
+
                     const { CoreCourse } = await import('@features/course/services/course');
                     // Prefetch course structure (sections & modules list) in small batches for instant open.
                     const batchSize = 3;
