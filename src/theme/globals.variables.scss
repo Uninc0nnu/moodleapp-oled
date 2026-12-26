@@ -33,12 +33,12 @@ $text-color-dark-rgb:      color-to-rgb-list($text-color-dark) !default;
 
 $background-color:          $white !default;
 $background-color-rgb:      color-to-rgb-list($background-color) !default;
-$background-color-dark:     $gray-900 !default; // #1a1a1a
+$background-color-dark:     $black !default; // OLED true black
 $background-color-dark-rgb: color-to-rgb-list($background-color-dark) !default;
 
 $ion-item-background:      $white !default;
 $ion-item-background-rgb:  color-to-rgb-list($ion-item-background) !default;
-$ion-item-background-dark: $gray-900 !default;
+$ion-item-background-dark: $black !default;
 $ion-item-background-dark-rgb: color-to-rgb-list($ion-item-background-dark) !default;
 
 $primary:      $brand-color !default;

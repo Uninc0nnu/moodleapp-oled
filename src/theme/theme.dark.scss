@@ -11,10 +11,10 @@
     & {
         // Ionic shades, defined for ionic internal use.
         --ion-background-color-step-0:    var(--black);
-        --ion-background-color-step-50:   var(--gray-900);
-        --ion-background-color-step-100:  var(--gray-900);
-        --ion-background-color-step-150:  var(--gray-800);
-        --ion-background-color-step-200:  var(--gray-800);
+        --ion-background-color-step-50:   var(--black);
+        --ion-background-color-step-100:  #0a0a0a;
+        --ion-background-color-step-150:  #121212;
+        --ion-background-color-step-200:  #1a1a1a;
         --ion-background-color-step-250:  var(--gray-700);
         --ion-background-color-step-300:  var(--gray-700);
         --ion-background-color-step-350:  var(--gray-600);
@@ -66,9 +66,9 @@
         --ion-text-color:           var(--text-color);
         --ion-text-color-rgb:       #{$text-color-dark-rgb};
         --subdued-text-color:       var(--medium);
-        --stroke:                   var(--gray-700);
+        --stroke:                   #222222;
 
-        --contrast-background: var(--gray-900);
+        --contrast-background: var(--black);
 
         --loader-shine: 90 90 90;
 
@@ -82,17 +82,17 @@
         --ion-border-color: var(--stroke);
         --ion-item-border-color: var(--stroke);
 
-        --core-input-stroke: var(--gray-600);
+        --core-input-stroke: var(--gray-700);
         --core-input-text: var(--dark);
-        --core-input-background: var(--gray-900);
+        --core-input-background: #0d0d0d;
 
         ion-content {
             --background: var(--ion-background-color);
-            --background-alternative: var(--gray-900);
+            --background-alternative: var(--black);
         }
 
         --core-bottom-tabs-badge-text-color: var(--primary-contrast);
-        --core-bottom-tabs-background: var(--gray-900);
+        --core-bottom-tabs-background: var(--black);
         --core-bottom-tabs-color: var(--gray-200);
 
         ion-action-sheet {
@@ -103,21 +103,21 @@
 
         ion-popover,
         ion-popover ion-content {
-            --background: var(--gray-800);
+            --background: #111111;
             --ion-item-background: var(--background);
             --ion-background-color: var(--background);
         }
 
         --core-link-color: var(--info-tint);
 
-        --core-header-toolbar-background:   var(--gray-900);
+        --core-header-toolbar-background:   var(--black);
         --core-header-toolbar-color:        var(--text-color);
         --core-header-toolbar-border-color: var(--stroke);
 
-        --core-footer-gray-background: var(--gray-700);
-        --core-footer-gray-border: var(--gray-600);
+        --core-footer-gray-background: #111111;
+        --core-footer-gray-border: var(--stroke);
 
-        --core-tabs-background: var(--gray-900);
+        --core-tabs-background: var(--black);
         --core-tab-background: var(--core-tabs-background);
         --core-tab-color: var(--subdued-text-color);
         --core-tab-border-color: var(--gray-200);
@@ -154,7 +154,7 @@
 
         --background-gradient-rgb: #{$ion-item-background-dark-rgb};
 
-        --core-login-background: var(--gray-900);
+        --core-login-background: var(--black);
         --core-login-text-color: var(--white);
         --core-login-input-background: var(--core-login-background);
         --core-login-input-color: var(--core-login-text-color);
@@ -176,34 +176,461 @@
         --core-dd-question-selected-shadow: 2px 2px 4px var(--gray-200);
         --core-dd-question-border: var(--gray-200);
 
-        --core-send-message-input-background: var(--gray-900);
+        --core-send-message-input-background: #0d0d0d;
         --core-send-message-input-color: var(--white);
 
         --core-navigation-background: var(--contrast-background);
 
         --core-collapsible-footer-background: var(--contrast-background);
 
-        --core-messages-message-bg: var(--gray-800);
-        --core-messages-message-activated-bg: var(--gray-700);
+        --core-messages-message-bg: #121212;
+        --core-messages-message-activated-bg: #1f1f1f;
         --core-messages-message-note-text: var(--subdued-text-color);
-        --core-messages-message-mine-bg: var(--gray-700);
-        --core-messages-message-mine-activated-bg: var(--gray-600);
+        --core-messages-message-mine-bg: #1f1f1f;
+        --core-messages-message-mine-activated-bg: #2a2a2a;
         --core-messages-discussion-badge: var(--primary);
         --core-messages-discussion-badge-text: var(--gray-100);
 
-        --addon-forum-border-color: var(--gray-500);
-        --addon-forum-highlight-color: var(--gray-800);
+        --addon-forum-border-color: var(--gray-700);
+        --addon-forum-highlight-color: #121212;
 
-        --core-table-header-background: var(--gray-900);
-        --core-table-odd-cell-background: var(--gray-800);
-        --core-table-odd-cell-hover: var(--gray-600);
-        --core-table-even-cell-background: var(--gray-900);
-        --core-table-even-cell-hover: var(--gray-700);
+        --core-table-header-background: var(--black);
+        --core-table-odd-cell-background: #0d0d0d;
+        --core-table-odd-cell-hover: #1f1f1f;
+        --core-table-even-cell-background: var(--black);
+        --core-table-even-cell-hover: #1a1a1a;
 
-        --core-accordion-toggle-background: var(--gray-800);
+        --core-accordion-toggle-background: #0d0d0d;
     }
 }
 
 :root.dark {
     @include dark-palette();
+}
+
+// Keep bottom FABs (e.g. Calendar "+") cleanly above the floating dock.
+ion-fab[vertical="bottom"] {
+    bottom: calc(110px + var(--oled-dock-bottom, 10px) + var(--ion-safe-area-bottom, 0px)) !important;
+}
+
+// Course progress bar: white track background + accent completion bar.
+:root {
+    --core-progressbar-background: #ffffff;
+    --core-progressbar-color: var(--primary);
+}
+
+// Keep split-view lists (e.g. Messages personnels) cleanly scrollable with top/bottom clearance.
+:root.oled-header-autohide core-split-view > ion-content.menu {
+    --padding-top: calc(56px + var(--ion-safe-area-top, 0px));
+}
+
+core-split-view > ion-content.menu {
+    --padding-bottom: calc(96px + var(--ion-safe-area-bottom, 0px));
+}
+
+// X / Twitter-style floating auto-hide header: content scrolls all the way to the top edge
+// with no blank bar left behind, and the blurred translucent header slides back over content on scroll up.
+:root.oled-header-autohide .ion-page > ion-header {
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    z-index: 20;
+    transition: transform var(--oled-anim-fast, 0.22s) var(--oled-anim-easing, cubic-bezier(0.2, 0.8, 0.2, 1)), opacity var(--oled-anim-fast, 0.18s) ease;
+    will-change: transform, opacity;
+}
+
+:root.dark.oled-header-autohide .ion-page > ion-header ion-toolbar {
+    --background: rgba(0, 0, 0, 0.78);
+    backdrop-filter: blur(var(--oled-blur, 18px));
+    -webkit-backdrop-filter: blur(var(--oled-blur, 18px));
+}
+
+:root:not(.dark).oled-header-autohide .ion-page > ion-header ion-toolbar {
+    --background: rgba(255, 255, 255, 0.85);
+    backdrop-filter: blur(var(--oled-blur, 18px));
+    -webkit-backdrop-filter: blur(var(--oled-blur, 18px));
+}
+
+:root.oled-header-autohide .ion-page > ion-header + ion-content {
+    --padding-top: calc(56px + var(--ion-safe-area-top, 0px));
+}
+
+:root.oled-header-autohide .ion-page > ion-header:has(ion-toolbar:nth-of-type(2)) + ion-content {
+    --padding-top: calc(108px + var(--ion-safe-area-top, 0px));
+}
+
+:root.oled-header-autohide .ion-page > ion-header + core-tabs {
+    padding-top: calc(56px + var(--ion-safe-area-top, 0px));
+}
+
+:root.oled-header-autohide.oled-header-hidden .ion-page > ion-header {
+    transform: translate3d(0, -100%, 0);
+    opacity: 0;
+    pointer-events: none;
+}
+
+// Keep modal headers in normal document flow.
+:root.oled-header-autohide ion-modal .ion-page > ion-header {
+    position: relative;
+    transform: none !important;
+    opacity: 1 !important;
+    pointer-events: auto !important;
+}
+
+:root.oled-header-autohide ion-modal .ion-page > ion-header + ion-content {
+    --padding-top: 0px;
+}
+
+// Local system font-face aliases for Samsung One UI (SamsungOne / sec) + Android system font.
+@font-face {
+    font-family: "SamsungOneLocal";
+    font-weight: 400;
+    font-style: normal;
+    src: local("SamsungOne"), local("SamsungOne-400"), local("SamsungOne 400"), local("SamsungOneUI"), local("SamsungOneUI-Regular"), local("One UI Sans"), local("sec");
+}
+
+@font-face {
+    font-family: "SamsungOneLocal";
+    font-weight: 500;
+    font-style: normal;
+    src: local("SamsungOne-500"), local("SamsungOne 500"), local("SamsungOne-600"), local("SamsungOne 600"), local("SamsungOne Medium"), local("SamsungOneUI-Medium"), local("SamsungOne");
+}
+
+@font-face {
+    font-family: "SamsungOneLocal";
+    font-weight: 600;
+    font-style: normal;
+    src: local("SamsungOne-600"), local("SamsungOne 600"), local("SamsungOne-700"), local("SamsungOne 700"), local("SamsungOne SemiBold"), local("SamsungOne Bold");
+}
+
+@font-face {
+    font-family: "SamsungOneLocal";
+    font-weight: 700;
+    font-style: normal;
+    src: local("SamsungOne-700"), local("SamsungOne 700"), local("SamsungOne Bold"), local("SamsungOneUI-Bold"), local("SamsungOne-800");
+}
+
+// Use Android / Samsung system font (SamsungOne on Galaxy devices) instead of forcing Roboto.
+:root.oled-font-system,
+:root.oled-font-system.md,
+:root.oled-font-system.ios {
+    --ion-default-font: "SamsungOneLocal", "SamsungOne", "SamsungOneUI", "One UI Sans", "sec", "sec-roboto", system-ui, sans-serif;
+    --ion-font-family: "SamsungOneLocal", "SamsungOne", "SamsungOneUI", "One UI Sans", "sec", "sec-roboto", system-ui, sans-serif;
+    --bs-body-font-family: var(--ion-font-family);
+    --bs-font-sans-serif: var(--ion-font-family);
+}
+
+:root.oled-font-system body,
+:root.oled-font-system ion-app,
+:root.oled-font-system ion-content,
+:root.oled-font-system ion-header,
+:root.oled-font-system ion-title,
+:root.oled-font-system ion-item,
+:root.oled-font-system ion-label,
+:root.oled-font-system ion-button,
+:root.oled-font-system ion-card,
+:root.oled-font-system ion-input,
+:root.oled-font-system ion-textarea,
+:root.oled-font-system ion-select,
+:root.oled-font-system p,
+:root.oled-font-system h1,
+:root.oled-font-system h2,
+:root.oled-font-system h3,
+:root.oled-font-system h4,
+:root.oled-font-system h5,
+:root.oled-font-system h6 {
+    font-family: var(--ion-font-family) !important;
+}
+
+// Custom card & button border radius.
+ion-card,
+.card {
+    border-radius: var(--oled-radius, 14px) !important;
+}
+
+ion-button {
+    --border-radius: var(--oled-btn-radius, 10px);
+}
+
+ion-searchbar .searchbar-input-container {
+    border-radius: var(--oled-btn-radius, 10px) !important;
+}
+
+// Display density presets.
+:root.oled-density-compact {
+    ion-item {
+        --min-height: 40px;
+        --padding-top: 2px;
+        --padding-bottom: 2px;
+    }
+
+    ion-card {
+        margin-top: 6px;
+        margin-bottom: 6px;
+    }
+
+    ion-card-content {
+        padding-top: 8px;
+        padding-bottom: 8px;
+    }
+}
+
+:root.oled-density-comfortable {
+    ion-item {
+        --min-height: 58px;
+        --padding-top: 8px;
+        --padding-bottom: 8px;
+    }
+
+    ion-card {
+        margin-top: 14px;
+        margin-bottom: 14px;
+    }
+
+    ion-card-content {
+        padding-top: 16px;
+        padding-bottom: 16px;
+    }
+}
+
+// Hide course category badges when disabled in settings.
+:root.oled-hide-category-badges .core-course-category {
+    display: none !important;
+}
+
+/* Frosted glass effect on modals, popovers, alerts & action sheets matching the dock */
+ion-popover::part(content),
+ion-alert .alert-wrapper,
+ion-action-sheet .action-sheet-group {
+    backdrop-filter: blur(var(--oled-blur, 22px)) saturate(180%) !important;
+    -webkit-backdrop-filter: blur(var(--oled-blur, 22px)) saturate(180%) !important;
+}
+
+html.dark ion-popover::part(content),
+html.dark ion-alert .alert-wrapper,
+html.dark ion-action-sheet .action-sheet-group {
+    background: rgba(18, 18, 18, 0.72) !important;
+    border: 1px solid rgba(255, 255, 255, 0.12) !important;
+}
+
+html:not(.dark) ion-popover::part(content),
+html:not(.dark) ion-alert .alert-wrapper,
+html:not(.dark) ion-action-sheet .action-sheet-group {
+    background: rgba(255, 255, 255, 0.78) !important;
+    border: 1px solid rgba(0, 0, 0, 0.08) !important;
+}
+
+// #1 Dark surface background variants (carbon, midnight, forest)
+:root.dark.oled-surface-carbon {
+    --ion-background-color: #121316;
+    --ion-background-color-rgb: 18, 19, 22;
+    --background-color: #121316;
+    --ion-item-background: #181a1f;
+    --ion-card-background: #181a1f;
+    --core-header-toolbar-background: #121316;
+    --core-tabs-background: #121316;
+    --contrast-background: #121316;
+    --stroke: #282b33;
+    --ion-border-color: #282b33;
+    --ion-item-border-color: #282b33;
+}
+
+:root.dark.oled-surface-midnight {
+    --ion-background-color: #070d1a;
+    --ion-background-color-rgb: 7, 13, 26;
+    --background-color: #070d1a;
+    --ion-item-background: #0d1629;
+    --ion-card-background: #0d1629;
+    --core-header-toolbar-background: #070d1a;
+    --core-tabs-background: #070d1a;
+    --contrast-background: #070d1a;
+    --stroke: #1b2845;
+    --ion-border-color: #1b2845;
+    --ion-item-border-color: #1b2845;
+}
+
+:root.dark.oled-surface-forest {
+    --ion-background-color: #06120d;
+    --ion-background-color-rgb: 6, 18, 13;
+    --background-color: #06120d;
+    --ion-item-background: #0b1e16;
+    --ion-card-background: #0b1e16;
+    --core-header-toolbar-background: #06120d;
+    --core-tabs-background: #06120d;
+    --contrast-background: #06120d;
+    --stroke: #173528;
+    --ion-border-color: #173528;
+    --ion-item-border-color: #173528;
+}
+
+// Dynamic realistic sky auto-theme (dawn -> sky blue -> sunset -> twilight -> OLED black)
+:root.oled-sky-active {
+    --ion-background-color: var(--oled-sky-bg);
+    --ion-background-color-rgb: var(--oled-sky-bg-rgb);
+    --background-color: var(--oled-sky-bg);
+    --ion-background-color-step-0: var(--oled-sky-bg);
+    --ion-background-color-step-50: var(--oled-sky-card);
+    --ion-background-color-step-100: var(--oled-sky-card);
+    --ion-item-background: var(--oled-sky-card);
+    --ion-card-background: var(--oled-sky-card);
+    --contrast-background: var(--oled-sky-card);
+    --core-header-toolbar-background: var(--oled-sky-top);
+    --core-tabs-background: var(--oled-sky-top);
+    --core-bottom-tabs-background: var(--oled-sky-bg);
+    --core-input-background: var(--oled-sky-card);
+    --ion-searchbar-background: var(--oled-sky-card);
+    --core-search-box-background: var(--oled-sky-card);
+    --core-table-header-background: var(--oled-sky-card);
+    --core-table-even-cell-background: var(--oled-sky-bg);
+    --stroke: var(--oled-sky-border);
+    --ion-border-color: var(--oled-sky-border);
+    --ion-item-border-color: var(--oled-sky-border);
+    --ion-card-border-color: var(--oled-sky-border);
+    --core-header-toolbar-border-color: var(--oled-sky-border);
+    --text-color: var(--oled-sky-text);
+    --ion-text-color: var(--oled-sky-text);
+    --ion-text-color-rgb: var(--oled-sky-text-rgb);
+    --subdued-text-color: var(--oled-sky-subdued);
+    --ion-placeholder-color: var(--oled-sky-subdued);
+    --core-header-toolbar-color: var(--oled-sky-text);
+    --ion-card-color: var(--oled-sky-text);
+    --ion-toolbar-background: var(--oled-sky-top);
+    --ion-toolbar-color: var(--oled-sky-text);
+
+    .ion-page > ion-content {
+        --background: var(--oled-sky-gradient);
+        --background-alternative: var(--oled-sky-bg);
+
+        ion-list {
+            background: transparent;
+            --ion-item-background: transparent;
+        }
+    }
+
+    ion-modal .ion-page > ion-content,
+    ion-popover ion-content {
+        --background: var(--oled-sky-card);
+        --ion-item-background: var(--oled-sky-card);
+    }
+
+    ion-tab-bar.mainmenu-tabs.dock-style-solid {
+        --background: var(--oled-sky-card) !important;
+        background: var(--oled-sky-card) !important;
+    }
+}
+
+:root.oled-sky-active.oled-header-autohide .ion-page > ion-header ion-toolbar {
+    --background: rgba(var(--oled-sky-top-rgb), 0.82);
+}
+
+// #6 Card border intensity
+:root.oled-border-none ion-card,
+:root.oled-border-none .card,
+:root.oled-border-none .oled-tt-slot {
+    border-color: transparent !important;
+    box-shadow: none !important;
+}
+
+:root.oled-border-strong ion-card,
+:root.oled-border-strong .card,
+:root.oled-border-strong .oled-tt-slot {
+    border-width: 1.5px !important;
+    border-color: rgba(128, 128, 128, 0.45) !important;
+}
+
+:root.oled-border-accent ion-card,
+:root.oled-border-accent .card,
+:root.oled-border-accent .oled-tt-slot {
+    border-width: 1px !important;
+    border-color: rgba(var(--ion-color-primary-rgb), 0.55) !important;
+}
+
+// #9 Course card style presets
+:root.oled-card-flat ion-card.core-course-list-item,
+:root.oled-card-flat ion-card.core-course-list-card {
+    border: none !important;
+    box-shadow: none !important;
+    --background: transparent !important;
+    background: transparent !important;
+}
+
+:root.oled-card-elevated.dark ion-card.core-course-list-item,
+:root.oled-card-elevated.dark ion-card.core-course-list-card {
+    --background: #121216 !important;
+    background: #121216 !important;
+    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.42) !important;
+}
+
+:root.oled-card-elevated:not(.dark) ion-card.core-course-list-item,
+:root.oled-card-elevated:not(.dark) ion-card.core-course-list-card {
+    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.08) !important;
+}
+
+:root.oled-card-accent-bar ion-card.core-course-list-item,
+:root.oled-card-accent-bar ion-card.core-course-list-card {
+    border-left: 4px solid var(--primary) !important;
+}
+
+// #23 Header title style
+:root.oled-title-center ion-header ion-toolbar ion-title {
+    position: absolute;
+    left: 48px;
+    right: 48px;
+    top: 0;
+    bottom: 0;
+    text-align: center !important;
+    padding: 0 !important;
+}
+
+:root.oled-title-large ion-header ion-toolbar ion-title h1,
+:root.oled-title-large ion-header ion-toolbar ion-title {
+    font-size: 1.45rem !important;
+    font-weight: 800 !important;
+    letter-spacing: -0.02em;
+}
+
+// #24 Hide user avatar button in header
+:root.oled-hide-avatar core-user-menu-button {
+    display: none !important;
+}
+
+// #71 Additional font families
+:root.oled-font-inter,
+:root.oled-font-jetbrains,
+:root.oled-font-opendyslexic,
+:root.oled-font-serif {
+    body,
+    ion-app,
+    ion-content,
+    ion-header,
+    ion-title,
+    ion-item,
+    ion-label,
+    ion-button,
+    ion-card,
+    p,
+    h1,
+    h2,
+    h3,
+    h4 {
+        font-family: var(--ion-font-family) !important;
+    }
+}
+
+// #72 Custom line-height & letter-spacing
+:root.oled-typo-custom ion-content,
+:root.oled-typo-custom ion-label,
+:root.oled-typo-custom ion-card-content,
+:root.oled-typo-custom p {
+    line-height: var(--oled-line-height, 1.45) !important;
+    letter-spacing: var(--oled-letter-spacing, 0em) !important;
+}
+
+// #81 Instant animation mode
+:root.oled-anim-instant *,
+:root.oled-anim-instant *::before,
+:root.oled-anim-instant *::after {
+    transition-duration: 0.001ms !important;
+    animation-duration: 0.001ms !important;
 }

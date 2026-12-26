@@ -1,0 +1,26 @@
+[package]
+name = "moodle-oled-desktop"
+version = "5.3.0"
+description = "Moodle Desktop client (Tauri + WebView2)"
+authors = ["Uninc0nnu"]
+edition = "2021"
+
+[lib]
+name = "moodle_oled_desktop_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = [] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+url = "2"
+
+[profile.release]
+panic = "abort"
+codegen-units = 4
+lto = "thin"
+opt-level = "s"
+strip = true

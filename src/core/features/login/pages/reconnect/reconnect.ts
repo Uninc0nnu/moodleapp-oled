@@ -340,7 +340,7 @@ export default class CoreLoginReconnectPage implements OnInit, OnDestroy {
     /**
      * Open browser for SSO login.
      */
-    openBrowserSSO(): void {
+    openBrowserSSO(forceExternalBrowser = false): void {
         if (!this.siteConfig) {
             return;
         }
@@ -352,8 +352,13 @@ export default class CoreLoginReconnectPage implements OnInit, OnDestroy {
                 launchUrl: this.siteConfig.launchurl,
                 redirectData: this.redirectData,
                 siteId: this.siteId,
+                forceExternalBrowser,
             },
         );
+    }
+
+    async connectWithToken(): Promise<void> {
+        await CoreLoginHelper.promptConnectWithToken(this.site.getURL(), this.redirectData);
     }
 
     /**

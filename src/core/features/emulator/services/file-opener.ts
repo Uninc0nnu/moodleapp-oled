@@ -42,7 +42,15 @@ export class FileOpenerMock extends FileOpener {
      * @returns Promise resolved when done.
      */
     async open(filePath: string, fileMIMEType: string): Promise<any> {
+        const win = window as unknown as { __TAURI__?: unknown; __TAURI_INTERNALS__?: unknown };
+        const isDesktop = Boolean(win.__TAURI__ || win.__TAURI_INTERNALS__);
+
         if (!filePath.match(/^filesystem:/)) {
+            if (isDesktop && /^https?:\/\//i.test(filePath)) {
+                await fetch(`http://moodleipc.localhost/open_external_url?url=${encodeURIComponent(filePath)}`).catch(() => {});
+
+                return;
+            }
             // Just open the page.
             window.open(filePath, '_blank');
 
@@ -54,6 +62,17 @@ export class FileOpenerMock extends FileOpener {
             const fileEntry = await CoreFile.getExternalFile(filePath);
 
             const file = await CoreFile.getFileObjectFromFileEntry(fileEntry);
+
+            if (isDesktop) {
+                const buf = await file.arrayBuffer();
+                const name = file.name || filePath.split('/').pop() || 'document';
+                await fetch(`http://moodleipc.localhost/open_file?name=${encodeURIComponent(name)}`, {
+                    method: 'POST',
+                    body: buf,
+                });
+
+                return;
+            }
 
             window.open(window.URL.createObjectURL(file), '_blank');
         } catch (error) {

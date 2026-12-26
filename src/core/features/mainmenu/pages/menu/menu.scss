@@ -109,6 +109,123 @@ ion-tabs {
     }
 
     &.placement-bottom {
+        ion-tab-bar {
+            position: absolute;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            z-index: 1000;
+            margin: 0 16px calc(var(--oled-dock-bottom, 10px) + var(--ion-safe-area-bottom, 0px)) 16px;
+            border-radius: 28px;
+            overflow: hidden;
+
+            core-loading {
+                position: absolute;
+                inset: 0;
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                pointer-events: none;
+                --loading-placeholder-padding: 0px;
+                --loading-placeholder-element-width: 36px;
+                --loading-placeholder-element-height: 36px;
+            }
+            border: 1px solid rgba(0, 0, 0, 0.08);
+            --background: rgba(255, 255, 255, 0.42);
+            background: rgba(255, 255, 255, 0.42);
+            --color: #343a40;
+            backdrop-filter: blur(var(--oled-blur, 26px)) saturate(200%);
+            -webkit-backdrop-filter: blur(var(--oled-blur, 26px)) saturate(200%);
+            height: 58px;
+            padding: 0 8px;
+            box-shadow: 0 10px 28px rgba(0, 0, 0, 0.14);
+            transition: transform var(--oled-anim-duration, 0.25s) var(--oled-anim-easing, cubic-bezier(0.2, 0.8, 0.2, 1)), opacity var(--oled-anim-fast, 0.2s) ease;
+
+            :host-context(.dark) & {
+                border: 1px solid rgba(255, 255, 255, 0.08);
+                --background: rgba(18, 18, 18, 0.34);
+                background: rgba(18, 18, 18, 0.34);
+                --color: var(--gray-200);
+                box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
+            }
+
+            &.dock-hidden {
+                transform: translate3d(0, 130%, 0);
+                opacity: 0;
+                pointer-events: none;
+            }
+
+            &.slide-out-bottom-animation,
+            &.slide-in-bottom-animation {
+                animation-duration: var(--oled-anim-fast, 0.18s) !important;
+                animation-timing-function: var(--oled-anim-easing, cubic-bezier(0.32, 0.72, 0, 1)) !important;
+            }
+
+            &.dock-size-compact {
+                height: 50px;
+                margin-left: 36px;
+                margin-right: 36px;
+                border-radius: 25px;
+            }
+
+            &.dock-size-wide {
+                height: 64px;
+                margin-left: 6px;
+                margin-right: 6px;
+                border-radius: 30px;
+            }
+
+            &.dock-show-labels ion-tab-button {
+                ion-icon.core-tab-icon {
+                    font-size: 1.2rem;
+                    margin-bottom: 1px;
+                }
+
+                ion-label {
+                    font-size: 10px;
+                    line-height: 1.1;
+                    margin: 0;
+                    display: block;
+                }
+            }
+
+            &.dock-badge-dot ion-badge.core-tab-badge {
+                width: 8px;
+                height: 8px;
+                min-width: 8px;
+                padding: 0;
+                font-size: 0;
+                border-radius: 50%;
+                top: 10px;
+            }
+
+            &.dock-badge-hidden ion-badge.core-tab-badge,
+            &.dock-badge-hidden ion-icon.core-tab-badge {
+                display: none !important;
+            }
+
+            &.dock-style-oled {
+                --background: #000000 !important;
+                background: #000000 !important;
+                border: 1px solid #222222;
+                backdrop-filter: none;
+                -webkit-backdrop-filter: none;
+                --color: var(--gray-200);
+            }
+
+            &.dock-style-classic {
+                position: relative;
+                margin: 0;
+                border-radius: 0;
+                border-left: 0;
+                border-right: 0;
+                border-bottom: 0;
+                backdrop-filter: none;
+                -webkit-backdrop-filter: none;
+                box-shadow: none;
+            }
+        }
+
         core-loading {
             --loading-placeholder-align-content: flex-start;
             --loading-placeholder-justify: space-around;
@@ -116,8 +233,19 @@ ion-tabs {
         }
 
         ion-tab-button {
-            border-top: 4px solid transparent;
-            border-bottom: 4px solid transparent;
+            border-top: 0;
+            border-bottom: 0;
+            --background: transparent;
+            --background-focused: transparent;
+            --background-hover: transparent;
+            --background-selected: transparent;
+            --ripple-color: transparent;
+            background: transparent !important;
+            --color-selected: var(--primary);
+
+            &.tab-selected {
+                background: transparent !important;
+            }
 
             &.tab-selected {
                 border-top-color: var(--core-bottom-tabs-border-color-active);
@@ -219,4 +347,106 @@ ion-tabs {
     .core-offline-message {
         display: var(--network-message-offline);
     }
+}
+
+.oled-scroll-top-btn {
+    position: fixed;
+    left: 18px;
+    bottom: calc(72px + var(--oled-dock-bottom, 10px) + var(--ion-safe-area-bottom, 0px));
+    z-index: 1001;
+
+    &.scroll-top-right {
+        left: auto;
+        right: 18px;
+    }
+    width: 44px;
+    height: 44px;
+    border-radius: 50%;
+    border: 1px solid rgba(0, 0, 0, 0.12);
+    background: rgba(255, 255, 255, 0.82);
+    color: var(--ion-color-primary);
+    backdrop-filter: blur(var(--oled-blur, 18px)) saturate(180%);
+    -webkit-backdrop-filter: blur(var(--oled-blur, 18px)) saturate(180%);
+    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.18);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 22px;
+    cursor: pointer;
+    transition: transform 0.2s cubic-bezier(0.2, 0.8, 0.2, 1), opacity 0.2s ease;
+
+    &:active {
+        transform: scale(0.92);
+    }
+
+    :host-context(.dark) & {
+        border: 1px solid rgba(255, 255, 255, 0.16);
+        background: rgba(20, 20, 20, 0.78);
+        box-shadow: 0 6px 18px rgba(0, 0, 0, 0.5);
+    }
+}
+
+ion-tab-bar.mainmenu-tabs .oled-dock-indicator {
+    position: absolute;
+    top: 6px;
+    bottom: 6px;
+    left: 0;
+    right: auto;
+    margin: 0;
+    box-sizing: border-box;
+    width: var(--dock-ind-w, 0px);
+    transform: translate3d(var(--dock-ind-x, 0px), 0, 0);
+    opacity: var(--dock-ind-opacity, 0);
+    border-radius: 999px;
+    background: rgba(0, 0, 0, 0.08);
+    border: none;
+    pointer-events: none;
+    transition: transform var(--oled-anim-duration, 0.28s) var(--oled-anim-easing, cubic-bezier(0.22, 1, 0.36, 1)), width var(--oled-anim-duration, 0.28s) var(--oled-anim-easing, cubic-bezier(0.22, 1, 0.36, 1)), opacity var(--oled-anim-fast, 0.2s) ease;
+    z-index: 0;
+
+    :host-context(.dark) & {
+        background: rgba(255, 255, 255, 0.12);
+        border: none;
+    }
+}
+
+ion-tab-bar.mainmenu-tabs.dock-pill-accent .oled-dock-indicator {
+    background: rgba(var(--ion-color-primary-rgb), 0.18);
+
+    :host-context(.dark) & {
+        background: rgba(var(--ion-color-primary-rgb), 0.24);
+    }
+}
+
+ion-tab-bar.mainmenu-tabs.dock-ind-ring .oled-dock-indicator {
+    background: transparent !important;
+    border: 1.5px solid rgba(128, 128, 128, 0.5);
+}
+
+ion-tab-bar.mainmenu-tabs.dock-ind-ring.dock-pill-accent .oled-dock-indicator {
+    border-color: var(--primary);
+}
+
+ion-tab-bar.mainmenu-tabs.dock-ind-dot .oled-dock-indicator {
+    top: auto;
+    bottom: 4px;
+    height: 6px;
+    border-radius: 0;
+    border: none;
+    background: radial-gradient(circle 3px at center, var(--primary) 98%, transparent 100%) !important;
+}
+
+ion-tab-bar.mainmenu-tabs.dock-ind-icon-only {
+    .oled-dock-indicator {
+        display: none;
+    }
+
+    > ion-tab-button.tab-selected ion-icon.core-tab-icon {
+        transform: scale(1.16);
+    }
+}
+
+ion-tab-bar.mainmenu-tabs > ion-tab-button {
+    position: relative;
+    z-index: 1;
 }

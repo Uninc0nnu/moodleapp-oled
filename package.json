@@ -117,6 +117,7 @@
         "ngx-image-cropper": "9.1.7",
         "nl.kingsquare.cordova.background-audio": "1.0.1",
         "ogv": "1.9.0",
+        "pdfjs-dist": "^3.11.174",
         "rxjs": "7.8.2",
         "swiper": "12.2.0",
         "ts-md5": "2.0.1",
@@ -209,7 +210,7 @@
             "cordova-clipboard": {},
             "cordova-plugin-badge": {},
             "cordova-plugin-customurlscheme": {
-                "URL_SCHEME": "moodlemobile",
+                "URL_SCHEME": "moodlemobileoled",
                 "ANDROID_SCHEME": " ",
                 "ANDROID_HOST": " ",
                 "ANDROID_PATHPREFIX": "/"

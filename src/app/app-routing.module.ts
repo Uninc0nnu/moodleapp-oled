@@ -12,8 +12,9 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-import { InjectionToken, Injector, ModuleWithProviders, NgModule, Type } from '@angular/core';
+import { Injectable, InjectionToken, Injector, ModuleWithProviders, NgModule, Type } from '@angular/core';
 import {
+    PreloadingStrategy,
     RouterModule,
     Route,
     Routes,
@@ -24,7 +25,35 @@ import {
     UrlSegmentGroup,
     DefaultExport,
 } from '@angular/router';
-import { Observable } from 'rxjs';
+import { EMPTY, Observable, timer } from 'rxjs';
+import { catchError, switchMap } from 'rxjs/operators';
+
+const CORE_PRELOAD_PATHS = /^(courses|mycourses|course|messages|notifications|calendar|settings|resource|folder|page|url|assign)(\/|$)/i;
+
+/**
+ * Staggered selective preloading strategy: preloads only core everyday routes
+ * after startup settles so navigation feels instant without freezing boot.
+ */
+@Injectable({ providedIn: 'root' })
+export class CoreSelectivePreloadingStrategy implements PreloadingStrategy {
+
+    private queuedCount = 0;
+
+    preload(route: Route, load: () => Observable<unknown>): Observable<unknown> {
+        const p = route.path || '';
+        if (!p || !CORE_PRELOAD_PATHS.test(p)) {
+            return EMPTY;
+        }
+        const delayMs = 2500 + this.queuedCount * 250;
+        this.queuedCount++;
+
+        return timer(delayMs).pipe(
+            switchMap(() => load()),
+            catchError(() => EMPTY),
+        );
+    }
+
+}
 
 const modulesRoutes: WeakMap<InjectionToken<unknown>, ModuleRoutes> = new WeakMap();
 
@@ -240,7 +269,7 @@ export const APP_ROUTES = new InjectionToken('APP_ROUTES');
  */
 @NgModule({
     imports: [
-        RouterModule.forRoot([]),
+        RouterModule.forRoot([], { preloadingStrategy: CoreSelectivePreloadingStrategy }),
     ],
     providers: [
         { provide: ROUTES, multi: true, useFactory: buildAppRoutes, deps: [Injector] },

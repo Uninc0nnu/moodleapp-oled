@@ -77,6 +77,8 @@
         color: var(--loading-text-color);
         background-color: var(--loading-background);
         @include core-transition(all, 200ms);
+        opacity: 0;
+        animation: core-loading-reveal 120ms ease 90ms forwards;
         display: var(--loading-display);
         justify-content: center;
         align-items: center;
@@ -176,4 +178,9 @@
 @keyframes core-loading {
     0% { background-position: 200% 0; }
     100% { background-position: -200% 0; }
+}
+
+@keyframes core-loading-reveal {
+    from { opacity: 0; }
+    to { opacity: 1; }
 }

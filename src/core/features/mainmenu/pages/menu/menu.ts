@@ -48,6 +48,8 @@ import { CoreSharedModule } from '@/core/shared.module';
 import { CoreMainMenuUserButtonComponent } from '../../components/user-menu-button/user-menu-button';
 import { BackButtonPriority } from '@/core/constants';
 import { CoreKeyboard } from '@static/keyboard';
+import { CoreOledRuntimePrefs, CoreSettingsHelper, triggerOledHaptic } from '@features/settings/services/settings-helper';
+import { CoreApp } from '@services/app';
 
 /**
  * Page that displays the main menu of the app.
@@ -64,19 +66,34 @@ import { CoreKeyboard } from '@static/keyboard';
 export default class CoreMainMenuPage implements OnInit, OnDestroy {
 
     readonly tabsPlacement = signal<CoreMainMenuPlacement>(CoreMainMenuPlacement.BOTTOM);
+    readonly isDesktop = Boolean(
+        (window as unknown as { __TAURI__?: unknown; __TAURI_INTERNALS__?: unknown }).__TAURI__
+        || (window as unknown as { __TAURI__?: unknown; __TAURI_INTERNALS__?: unknown }).__TAURI_INTERNALS__,
+    );
     readonly isMainScreen = signal(false);
-    readonly visibility = computed(() => {
+    readonly isInConversation = signal(false);
+    readonly visibility = computed<'' | 'visible' | 'hidden'>(() => {
         const tabsPlacement = this.tabsPlacement();
-        const isMainScreen = this.isMainScreen();
+        if (this.isInConversation() && !this.isDesktop) {
+            return 'hidden';
+        }
 
         const visibility = tabsPlacement === CoreMainMenuPlacement.SIDE
             ? ''
-            : (isMainScreen ? 'visible' : 'hidden');
+            : 'visible';
 
         return visibility;
     });
 
     readonly hiddenAnimationFinished = signal(false);
+    readonly dockHidden = signal(false);
+    protected lastScrollTop = 0;
+    protected scrollListener?: (ev: Event) => void;
+    protected lastScrubbedTab?: string;
+    protected dockConfigListener?: () => void;
+    protected widgetOpenListener?: (ev: Event) => void;
+    protected lastTapTab?: string;
+    protected lastTapTime = 0;
 
     tabs: HandlerToDisplay[] = [];
     allHandlers?: CoreMainMenuHandlerToDisplay[];
@@ -113,7 +130,44 @@ export default class CoreMainMenuPage implements OnInit, OnDestroy {
             .pipe(filter(event => event instanceof NavigationEnd))
             .subscribe(() => {
                 this.isMainScreen.set(!this.mainTabs().outlet?.canGoBack());
+                const url = Router.url || '';
+                const inConv = url.includes('/messages/discussion') || url.includes('discussion/');
+                this.isInConversation.set(inConv);
+                if (inConv && !this.isDesktop) {
+                    this.dockHidden.set(true);
+                }
+                this.showScrollToTop.set(false);
+                document.documentElement.classList.remove('oled-header-hidden');
+                setTimeout(() => {
+                    this.enableIonScrollEvents();
+                    const active = this.hostElement.querySelector(
+                        '.ion-page:not(.ion-page-hidden) > ion-content',
+                    ) as (HTMLElement & { getScrollElement?: () => Promise<HTMLElement> }) | null;
+                    if (CoreOledRuntimePrefs.dockAutoHide && active?.getScrollElement) {
+                        active.getScrollElement().then((el) => {
+                            const top = el?.scrollTop ?? 0;
+                            this.lastScrollTop = top;
+                            if (top > 20) {
+                                this.dockHidden.set(true);
+                            } else {
+                                this.dockHidden.set(false);
+                            }
+                        }).catch(() => {
+                            this.dockHidden.set(false);
+                            this.lastScrollTop = 0;
+                        });
+                    } else {
+                        this.dockHidden.set(false);
+                        this.lastScrollTop = 0;
+                    }
+                }, 200);
             });
+
+        effect(() => {
+            this.dockStyle();
+            setTimeout(() => this.updateDockIndicator(), 60);
+            setTimeout(() => this.updateDockIndicator(), 260);
+        });
 
         if (CorePlatform.isIOS()) {
             effect(() => {
@@ -177,6 +231,302 @@ export default class CoreMainMenuPage implements OnInit, OnDestroy {
 
             CoreEvents.trigger(MAIN_MENU_VISIBILITY_UPDATED_EVENT);
         });
+
+        this.scrollListener = (ev: Event) => {
+            const detail = (ev as CustomEvent<{ scrollTop?: number; deltaY?: number }>).detail;
+            const top = detail?.scrollTop ?? (ev.target as HTMLElement | null)?.scrollTop;
+            if (typeof top !== 'number') {
+                return;
+            }
+            const delta = detail?.deltaY ?? (top - this.lastScrollTop);
+            let nextDockHidden = this.dockHidden();
+            let nextHeaderHidden = this.lastHeaderHidden;
+
+            if (top <= 0) {
+                nextDockHidden = false;
+                nextHeaderHidden = false;
+            } else if (delta > 0) {
+                nextDockHidden = CoreOledRuntimePrefs.dockAutoHide;
+                nextHeaderHidden = CoreOledRuntimePrefs.headerAutoHide;
+            } else if (delta < 0) {
+                nextDockHidden = false;
+                nextHeaderHidden = false;
+            }
+
+            if (!CoreOledRuntimePrefs.dockAutoHide) {
+                nextDockHidden = false;
+            }
+            if (!CoreOledRuntimePrefs.headerAutoHide) {
+                nextHeaderHidden = false;
+            }
+
+            if (nextDockHidden !== this.dockHidden()) {
+                this.dockHidden.set(nextDockHidden);
+            }
+            if (nextHeaderHidden !== this.lastHeaderHidden) {
+                this.lastHeaderHidden = nextHeaderHidden;
+                document.documentElement.classList.toggle('oled-header-hidden', nextHeaderHidden);
+            }
+
+            const nextScrollTopVisible = CoreOledRuntimePrefs.scrollToTopButton && top > 400;
+            if (nextScrollTopVisible !== this.showScrollToTop()) {
+                this.showScrollToTop.set(nextScrollTopVisible);
+            }
+
+            this.lastScrollTop = top;
+            this.activeScrollContent = ev.target as (HTMLElement & { scrollToTop?: (duration?: number) => Promise<void> }) | null;
+        };
+        this.hostElement.addEventListener('ionScroll', this.scrollListener, { passive: true, capture: true });
+        setTimeout(() => this.enableIonScrollEvents(), 400);
+
+        // Horizontal swipe anywhere on screen to switch between dock tabs.
+        this.touchStartListener = (ev: TouchEvent) => {
+            if (!CoreOledRuntimePrefs.swipeTabs || ev.touches.length !== 1) {
+                this.swipeStart = undefined;
+
+                return;
+            }
+            const target = ev.target as HTMLElement | null;
+            if (target?.closest('ion-tab-bar, input, textarea, ion-range, ion-reorder, swiper-container, .swiper')) {
+                this.swipeStart = undefined;
+
+                return;
+            }
+            this.swipeStart = {
+                x: ev.touches[0].clientX,
+                y: ev.touches[0].clientY,
+                time: Date.now(),
+            };
+        };
+        this.hostElement.addEventListener('touchstart', this.touchStartListener, { passive: true });
+
+        this.touchEndListener = (ev: TouchEvent) => {
+            if (!this.swipeStart || !CoreOledRuntimePrefs.swipeTabs || ev.changedTouches.length !== 1) {
+                this.swipeStart = undefined;
+
+                return;
+            }
+            const touch = ev.changedTouches[0];
+            const dx = touch.clientX - this.swipeStart.x;
+            const dy = touch.clientY - this.swipeStart.y;
+            const dt = Date.now() - this.swipeStart.time;
+            this.swipeStart = undefined;
+
+            if (dt > 500 || Math.abs(dx) < 70 || Math.abs(dx) < Math.abs(dy) * 1.8) {
+                return;
+            }
+
+            const visiblePages = [...this.tabs.filter((t) => !t.hide && !this.isTabHidden(t.page)).map((t) => t.page), this.morePageName];
+            const currentIndex = this.selectedTab ? visiblePages.indexOf(this.selectedTab) : -1;
+            if (currentIndex === -1) {
+                return;
+            }
+
+            const nextIndex = dx < 0 ? currentIndex + 1 : currentIndex - 1;
+            if (nextIndex >= 0 && nextIndex < visiblePages.length) {
+                triggerOledHaptic(10);
+                this.mainTabs().select(visiblePages[nextIndex]);
+            }
+        };
+        this.hostElement.addEventListener('touchend', this.touchEndListener, { passive: true });
+
+        // Global haptic feedback on interactive button/item taps across the app.
+        CoreSettingsHelper.loadOledPreferences();
+        CoreSettingsHelper.scheduleAndroidBackgroundPrefetch();
+        this.pointerDownListener = (ev: PointerEvent) => {
+            const el = (ev.target as HTMLElement | null)?.closest(
+                'button, a, ion-button, ion-tab-button, ion-item[button], ion-toggle, ion-checkbox, ion-radio, ion-segment-button, ion-back-button, [role="button"]',
+            );
+            if (el) {
+                triggerOledHaptic();
+            }
+        };
+        document.addEventListener('pointerdown', this.pointerDownListener, { passive: true, capture: true });
+
+        this.dockConfigListener = () => {
+            this.sortTabsByUserOrder();
+            setTimeout(() => this.updateDockIndicator(), 50);
+            setTimeout(() => this.updateDockIndicator(), 220);
+        };
+        window.addEventListener('oled-dock-config-changed', this.dockConfigListener);
+
+        this.widgetOpenListener = (ev: Event) => {
+            const detail = (ev as CustomEvent<{ target?: string; courseId?: number }>).detail;
+            this.handleWidgetTarget(detail);
+        };
+        window.addEventListener('oled-widget-open', this.widgetOpenListener);
+
+        setTimeout(() => this.consumePendingWidgetTarget(), 400);
+    }
+
+    protected consumePendingWidgetTarget(): void {
+        if (this.isDesktop) {
+            return;
+        }
+        const plugin = (window as unknown as {
+            cordova?: {
+                plugins?: {
+                    OledIcon?: {
+                        consumePendingWidgetTarget?: (cb: (raw: string) => void, err?: () => void) => void;
+                    };
+                };
+            };
+        }).cordova?.plugins?.OledIcon;
+        if (!plugin?.consumePendingWidgetTarget) {
+            return;
+        }
+        plugin.consumePendingWidgetTarget((raw) => {
+            if (!raw) {
+                return;
+            }
+            try {
+                const parsed = JSON.parse(raw) as { target?: string; courseId?: number };
+                this.handleWidgetTarget(parsed);
+            } catch {
+                // Ignore malformed payload.
+            }
+        });
+    }
+
+    protected handleWidgetTarget(detail?: { target?: string; courseId?: number }): void {
+        if (!detail?.target) {
+            return;
+        }
+        if (detail.target === 'course' && detail.courseId) {
+            import('@features/course/services/course-helper')
+                .then(({ CoreCourseHelper }) => CoreCourseHelper.openCourse({ id: detail.courseId! }))
+                .catch(() => {});
+
+            return;
+        }
+        const tab = detail.target === 'courses' ? 'courses' : 'calendar';
+        this.mainTabs()?.select(tab);
+    }
+
+    protected sortTabsByUserOrder(): void {
+        const order = CoreOledRuntimePrefs.dockTabOrder;
+        this.tabs.sort((a, b) => {
+            const ia = order.indexOf(a.page);
+            const ib = order.indexOf(b.page);
+            if (ia !== -1 && ib !== -1) {
+                return ia - ib;
+            }
+            if (ia !== -1) {
+                return -1;
+            }
+            if (ib !== -1) {
+                return 1;
+            }
+
+            return (b.priority || 0) - (a.priority || 0);
+        });
+    }
+
+    protected enableIonScrollEvents(): void {
+        this.hostElement.querySelectorAll('ion-content').forEach((el) => {
+            (el as HTMLElement & { scrollEvents?: boolean }).scrollEvents = true;
+        });
+    }
+
+    dockStyle(): string {
+        return CoreOledRuntimePrefs.dockStyle;
+    }
+
+    dockSize(): string {
+        return CoreOledRuntimePrefs.dockSize;
+    }
+
+    dockShowLabels(): boolean {
+        return CoreOledRuntimePrefs.dockShowLabels;
+    }
+
+    dockIndicatorStyle(): string {
+        return CoreOledRuntimePrefs.dockIndicatorStyle;
+    }
+
+    dockPillTint(): string {
+        return CoreOledRuntimePrefs.dockPillTint;
+    }
+
+    dockBadgeStyle(): string {
+        return CoreOledRuntimePrefs.dockBadgeStyle;
+    }
+
+    scrollToTopSide(): string {
+        return CoreOledRuntimePrefs.scrollToTopSide;
+    }
+
+    isTabHidden(page: string): boolean {
+        return page !== this.morePageName && CoreOledRuntimePrefs.dockHiddenTabs.includes(page);
+    }
+
+    onTabButtonClick(page: string): void {
+        if (!CoreOledRuntimePrefs.dockDoubleTapEnabled) {
+            return;
+        }
+        const now = Date.now();
+        if (page === this.selectedTab && this.lastTapTab === page && now - this.lastTapTime < 360) {
+            this.lastTapTab = undefined;
+            this.lastTapTime = 0;
+            triggerOledHaptic(12);
+            if (page === 'courses') {
+                CoreSettingsHelper.openGlobalSearch();
+            } else if (page === 'calendar') {
+                window.dispatchEvent(new Event('oled-timetable-today'));
+            } else {
+                void this.scrollToTop();
+            }
+
+            return;
+        }
+        this.lastTapTab = page;
+        this.lastTapTime = now;
+    }
+
+    onDockTouchStart(ev: TouchEvent): void {
+        const touch = ev.touches[0];
+        if (!touch) {
+            return;
+        }
+        const btn = document.elementFromPoint(touch.clientX, touch.clientY)?.closest('ion-tab-button') as (HTMLElement & { tab?: string }) | null;
+        this.lastScrubbedTab = btn?.getAttribute('data-tab') || btn?.tab || undefined;
+    }
+
+    onDockTouchMove(ev: TouchEvent): void {
+        const touch = ev.touches[0];
+        if (!touch) {
+            return;
+        }
+        const btn = document.elementFromPoint(touch.clientX, touch.clientY)?.closest('ion-tab-button') as (HTMLElement & { tab?: string }) | null;
+        const tabName = btn?.getAttribute('data-tab') || btn?.tab || undefined;
+        if (tabName && tabName !== this.lastScrubbedTab) {
+            this.lastScrubbedTab = tabName;
+            triggerOledHaptic(10);
+            this.mainTabs().select(tabName);
+        }
+    }
+
+    onDockTouchEnd(): void {
+        this.lastScrubbedTab = undefined;
+    }
+
+    readonly showScrollToTop = signal(false);
+    protected activeScrollContent: (HTMLElement & { scrollToTop?: (duration?: number) => Promise<void> }) | null = null;
+    protected swipeStart?: { x: number; y: number; time: number };
+    protected lastHeaderHidden = false;
+    protected touchStartListener?: (ev: TouchEvent) => void;
+    protected touchEndListener?: (ev: TouchEvent) => void;
+    protected pointerDownListener?: (ev: PointerEvent) => void;
+
+    async scrollToTop(): Promise<void> {
+        triggerOledHaptic(12);
+        if (this.activeScrollContent?.scrollToTop) {
+            await this.activeScrollContent.scrollToTop(300);
+        }
+        this.dockHidden.set(false);
+        this.showScrollToTop.set(false);
+        this.lastHeaderHidden = false;
+        document.documentElement.classList.remove('oled-header-hidden');
     }
 
     /**
@@ -218,8 +568,8 @@ export default class CoreMainMenuPage implements OnInit, OnDestroy {
 
         this.tabs = newTabs;
 
-        // Sort them by priority so new handlers are in the right position.
-        this.tabs.sort((a, b) => (b.priority || 0) - (a.priority || 0));
+        // Sort them by user order (falling back to handler priority).
+        this.sortTabsByUserOrder();
 
         this.updateMoreBadge();
 
@@ -237,8 +587,9 @@ export default class CoreMainMenuPage implements OnInit, OnDestroy {
             // No tab selected or handler no longer available, select the first one.
             await CoreWait.nextTick();
 
-            const tabPage = this.tabs[0] ? this.tabs[0].page : this.morePageName;
-            const tabPageParams = this.tabs[0] ? this.tabs[0].pageParams : {};
+            const preferredTab = this.tabs.find((t) => t.page === CoreOledRuntimePrefs.startTab);
+            const tabPage = preferredTab ? preferredTab.page : (this.tabs[0] ? this.tabs[0].page : this.morePageName);
+            const tabPageParams = preferredTab ? preferredTab.pageParams : (this.tabs[0] ? this.tabs[0].pageParams : {});
             this.logger.debug(`Select first tab: ${tabPage}.`, this.tabs);
 
             // Use navigate instead of mainTabs.select to be able to pass page params.
@@ -342,6 +693,26 @@ export default class CoreMainMenuPage implements OnInit, OnDestroy {
         this.subscription?.unsubscribe();
         this.navSubscription?.unsubscribe();
         document.removeEventListener('ionBackButton', this.backButtonFunction);
+        if (this.scrollListener) {
+            this.hostElement.removeEventListener('ionScroll', this.scrollListener, true);
+        }
+        if (this.touchStartListener) {
+            this.hostElement.removeEventListener('touchstart', this.touchStartListener);
+        }
+        if (this.touchEndListener) {
+            this.hostElement.removeEventListener('touchend', this.touchEndListener);
+        }
+        if (this.pointerDownListener) {
+            document.removeEventListener('pointerdown', this.pointerDownListener, true);
+        }
+        if (this.dockConfigListener) {
+            window.removeEventListener('oled-dock-config-changed', this.dockConfigListener);
+        }
+        if (this.widgetOpenListener) {
+            window.removeEventListener('oled-widget-open', this.widgetOpenListener);
+        }
+        this.lastHeaderHidden = false;
+        document.documentElement.classList.remove('oled-header-hidden');
         this.keyboardObserver?.off();
         this.badgeUpdateObserver?.off();
         this.resizeListener?.off();
@@ -357,6 +728,40 @@ export default class CoreMainMenuPage implements OnInit, OnDestroy {
         this.selectedTab = event.tab;
         this.firstSelectedTab = this.firstSelectedTab ?? event.tab;
         this.selectHistory.push(event.tab);
+        CoreOledRuntimePrefs.activeMainMenuTab = event.tab;
+        (window as unknown as { __oledActiveTab?: string }).__oledActiveTab = event.tab;
+        if (!this.isDesktop && CoreOledRuntimePrefs.statusBarTheme === 'tab') {
+            CoreApp.setStatusBarColor();
+        }
+        setTimeout(() => this.updateDockIndicator(), 0);
+    }
+
+    protected updateDockIndicator(): void {
+        if (this.tabsPlacement() !== CoreMainMenuPlacement.BOTTOM) {
+            return;
+        }
+        const tabBar = this.hostElement.querySelector('ion-tab-bar.mainmenu-tabs') as HTMLElement | null;
+        if (!tabBar) {
+            return;
+        }
+        const activeBtn = (
+            tabBar.querySelector(`ion-tab-button[data-tab="${this.selectedTab}"]:not([hidden])`)
+            || tabBar.querySelector('ion-tab-button.tab-selected:not([hidden])')
+            || tabBar.querySelector('ion-tab-button[aria-selected="true"]:not([hidden])')
+        ) as HTMLElement | null;
+        if (!activeBtn) {
+            tabBar.style.setProperty('--dock-ind-opacity', '0');
+
+            return;
+        }
+        const w = Math.max(0, activeBtn.offsetWidth - 8);
+        if (w <= 0) {
+            return;
+        }
+        const x = activeBtn.offsetLeft + 4;
+        tabBar.style.setProperty('--dock-ind-x', `${x}px`);
+        tabBar.style.setProperty('--dock-ind-w', `${w}px`);
+        tabBar.style.setProperty('--dock-ind-opacity', '1');
     }
 
     /**

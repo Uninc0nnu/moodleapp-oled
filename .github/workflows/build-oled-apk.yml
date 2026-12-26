@@ -1,0 +1,483 @@
+name: Build Moodle OLED APK
+# Automated signed APK build & GitHub Release for Obtainium
+
+on:
+  workflow_dispatch:
+    inputs:
+      sync_upstream:
+        description: "Rebase oled-custom onto latest moodlehq/moodleapp main before building"
+        type: boolean
+        default: false
+      platforms:
+        description: "Platforms to build (auto detects changes since last release)"
+        type: choice
+        default: "auto"
+        options:
+          - auto
+          - both
+          - android
+          - windows
+
+permissions:
+  contents: write
+
+jobs:
+  detect-changes:
+    runs-on: ubuntu-latest
+    outputs:
+      build_android: ${{ steps.detect.outputs.build_android }}
+      build_windows: ${{ steps.detect.outputs.build_windows }}
+      last_tag: ${{ steps.detect.outputs.last_tag }}
+
+    steps:
+      - name: Checkout oled-custom
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Detect modified platforms since last release
+        id: detect
+        env:
+          GH_TOKEN: ${{ github.token }}
+          INPUT_PLATFORMS: ${{ inputs.platforms || 'auto' }}
+          SYNC_UPSTREAM: ${{ inputs.sync_upstream == true || github.event_name == 'schedule' }}
+        run: |
+          LAST_TAG=$(gh release list --repo "${{ github.repository }}" --limit 1 --json tagName --jq '.[0].tagName // ""')
+          echo "last_tag=${LAST_TAG}" >> "$GITHUB_OUTPUT"
+
+          HAS_APK=false
+          HAS_WIN=false
+          if [ -n "$LAST_TAG" ]; then
+            ASSETS=$(gh release view "$LAST_TAG" --repo "${{ github.repository }}" --json assets --jq '.assets[].name')
+            echo "$ASSETS" | grep -qx "moodle-oled.apk" && HAS_APK=true
+            (echo "$ASSETS" | grep -qx "moodle-desktop-windows-setup.exe" || echo "$ASSETS" | grep -qx "moodle-oled-windows-setup.exe") && HAS_WIN=true
+          fi
+
+          if [ "$INPUT_PLATFORMS" = "both" ]; then
+            BUILD_ANDROID=true
+            BUILD_WINDOWS=true
+          elif [ "$INPUT_PLATFORMS" = "android" ]; then
+            BUILD_ANDROID=true
+            BUILD_WINDOWS=false
+          elif [ "$INPUT_PLATFORMS" = "windows" ]; then
+            BUILD_ANDROID=false
+            BUILD_WINDOWS=true
+          elif [ "$SYNC_UPSTREAM" = "true" ] || [ -z "$LAST_TAG" ]; then
+            BUILD_ANDROID=true
+            BUILD_WINDOWS=true
+          else
+            git fetch origin tag "$LAST_TAG" --depth=1 || true
+            CHANGED=$(git diff --name-only "${LAST_TAG}..HEAD" 2>/dev/null || echo "src/")
+            BUILD_ANDROID=false
+            BUILD_WINDOWS=false
+            while IFS= read -r file; do
+              [ -z "$file" ] && continue
+              case "$file" in
+                desktop-tauri/*)
+                  BUILD_WINDOWS=true
+                  ;;
+                local-plugins/*|resources/*|config.xml|scripts/cordova-hooks/*|cordova-plugin-moodleapp/*|google-services.json)
+                  BUILD_ANDROID=true
+                  ;;
+                .github/workflows/*)
+                  ;;
+                *)
+                  BUILD_ANDROID=true
+                  BUILD_WINDOWS=true
+                  ;;
+              esac
+            done <<< "$CHANGED"
+          fi
+
+          if [ "$HAS_APK" != "true" ]; then
+            BUILD_ANDROID=true
+          fi
+          if [ "$HAS_WIN" != "true" ]; then
+            BUILD_WINDOWS=true
+          fi
+
+          echo "Last tag: $LAST_TAG | HAS_APK=$HAS_APK | HAS_WIN=$HAS_WIN"
+          echo "Decision -> build_android=$BUILD_ANDROID, build_windows=$BUILD_WINDOWS"
+          echo "build_android=${BUILD_ANDROID}" >> "$GITHUB_OUTPUT"
+          echo "build_windows=${BUILD_WINDOWS}" >> "$GITHUB_OUTPUT"
+
+  build-android:
+    needs: [detect-changes]
+    if: needs.detect-changes.outputs.build_android == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+
+    steps:
+      - name: Checkout oled-custom
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: ${{ (inputs.sync_upstream == true || github.event_name == 'schedule') && 0 || 30 }}
+
+      - name: Optional rebase onto upstream moodlehq/moodleapp
+        if: ${{ inputs.sync_upstream == true || github.event_name == 'schedule' }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git remote add upstream https://github.com/moodlehq/moodleapp.git || true
+          git fetch upstream main --depth=50
+          git rebase upstream/main || {
+            echo "::error::Rebase conflict with upstream/main. Resolve locally on oled-custom and push."
+            git rebase --abort
+            exit 1
+          }
+
+      - name: Setup Node.js 24
+        uses: actions/setup-node@v7
+        with:
+          node-version: "24"
+          cache: "npm"
+
+      - name: Setup JDK 17
+        uses: actions/setup-java@v6
+        with:
+          distribution: "temurin"
+          java-version: "17"
+
+      - name: Install missing Android SDK platforms & build-tools
+        run: |
+          SDKMGR="$(command -v sdkmanager || ls -d "$ANDROID_HOME"/cmdline-tools/*/bin/sdkmanager | head -n 1)"
+          MISSING=()
+          [ -d "$ANDROID_HOME/platforms/android-36" ] || MISSING+=("platforms;android-36")
+          [ -d "$ANDROID_HOME/platforms/android-37.0" ] || MISSING+=("platforms;android-37.0")
+          [ -d "$ANDROID_HOME/build-tools/36.0.0" ] || MISSING+=("build-tools;36.0.0")
+          if [ ${#MISSING[@]} -gt 0 ]; then
+            yes | "$SDKMGR" --licenses >/dev/null || true
+            "$SDKMGR" "platform-tools" "${MISSING[@]}"
+          fi
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v6
+        with:
+          gradle-version: "8.13"
+
+      - name: Configure Gradle cache, parallelism & Google Maven mirror
+        run: |
+          mkdir -p ~/.gradle/init.d
+          cat <<'EOF' >> ~/.gradle/gradle.properties
+          org.gradle.parallel=true
+          org.gradle.caching=true
+          org.gradle.jvmargs=-Xmx4096m -XX:+HeapDumpOnOutOfMemoryError
+          EOF
+          cat <<'EOF' > ~/.gradle/init.d/maven-mirror.gradle
+          allprojects {
+            buildscript {
+              repositories {
+                maven { url "https://maven-central.storage-download.googleapis.com/maven2" }
+              }
+            }
+            repositories {
+              maven { url "https://maven-central.storage-download.googleapis.com/maven2" }
+            }
+          }
+          EOF
+
+      - name: Cache node_modules
+        id: cache-node-modules
+        uses: actions/cache@v6
+        with:
+          path: node_modules
+          key: node-modules-${{ runner.os }}-node24-${{ hashFiles('package-lock.json') }}
+
+      - name: Install npm dependencies
+        if: steps.cache-node-modules.outputs.cache-hit != 'true'
+        run: npm install --no-audit --no-fund
+
+      - name: Cache Angular build cache
+        uses: actions/cache@v6
+        with:
+          path: .angular/cache
+          key: angular-cache-${{ runner.os }}-${{ hashFiles('package-lock.json') }}-${{ github.sha }}
+          restore-keys: |
+            angular-cache-${{ runner.os }}-${{ hashFiles('package-lock.json') }}-
+            angular-cache-${{ runner.os }}-
+
+      - name: Fetch French langpack (fr.json)
+        run: |
+          node -e "
+            const fs = require('fs');
+            (async () => {
+              const cfg = JSON.parse(fs.readFileSync('moodle.config.json', 'utf8'));
+              const ver = String(cfg.versionname || '5.3').split('.').slice(0, 2).join('.');
+              let res = await fetch('https://raw.githubusercontent.com/moodlehq/moodle-local_moodlemobileapp/langpack_' + ver + '/fr.json');
+              if (!res.ok) {
+                res = await fetch('https://raw.githubusercontent.com/moodlehq/moodle-local_moodlemobileapp/langpack_5.3/fr.json');
+              }
+              if (!res.ok) throw new Error('Failed to fetch fr.json: HTTP ' + res.status);
+              const fr = await res.json();
+              const idx = JSON.parse(fs.readFileSync('scripts/langindex.json', 'utf8'));
+              const filtered = {};
+              for (const k of Object.keys(idx).sort()) {
+                if (Object.prototype.hasOwnProperty.call(fr, k)) filtered[k] = fr[k];
+              }
+              fs.mkdirSync('src/assets/lang', { recursive: true });
+              for (const f of fs.readdirSync('src/assets/lang')) {
+                if (f !== 'fr.json' && f !== 'en.json') fs.unlinkSync('src/assets/lang/' + f);
+              }
+              fs.writeFileSync('src/assets/lang/fr.json', JSON.stringify(filtered, null, 2));
+              console.log('Generated fr.json (' + ver + '):', Object.keys(filtered).length, 'keys');
+            })();
+          "
+
+      - name: Add Android platform
+        run: |
+          mkdir -p www
+          sed -i 's/\r$//' scripts/cordova-hooks/before_plugin_add.sh
+          chmod +x scripts/cordova-hooks/before_plugin_add.sh
+          rm -rf node_modules/cordova-plugin-oled-icon plugins/cordova-plugin-oled-icon
+          npx cordova platform add android@15.0.0 --no-telemetry
+
+      - name: Decode signing keystore (if configured)
+        id: signing
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+        run: |
+          if [ -n "$KEYSTORE_B64" ]; then
+            echo "$KEYSTORE_B64" | base64 -d > release.keystore
+            echo "signed=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "signed=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Build signed release APK
+        if: steps.signing.outputs.signed == 'true'
+        env:
+          NODE_OPTIONS: "--max-old-space-size=8192"
+          NODE_ENV: "production"
+          KS_PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASS: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          npx ionic cordova build android --prod --release -- -- \
+            --packageType=apk \
+            --keystore="$PWD/release.keystore" \
+            --storePassword="$KS_PASS" \
+            --alias="$KEY_ALIAS" \
+            --password="$KEY_PASS"
+          cp platforms/android/app/build/outputs/apk/release/app-release.apk moodle-oled.apk
+
+      - name: Build debug APK (fallback when no keystore secrets)
+        if: steps.signing.outputs.signed != 'true'
+        env:
+          NODE_OPTIONS: "--max-old-space-size=8192"
+          NODE_ENV: "production"
+        run: |
+          npx ionic cordova build android --prod -- -- --packageType=apk
+          cp platforms/android/app/build/outputs/apk/debug/app-debug.apk moodle-oled.apk
+
+      - name: Extract version tag and changelog
+        id: meta
+        run: |
+          VER=$(node -p "require('./package.json').version")
+          DATE=$(date -u +%Y%m%d-%H%M)
+          echo "tag=v${VER}-oled-${DATE}" >> "$GITHUB_OUTPUT"
+          echo "version=${VER}" >> "$GITHUB_OUTPUT"
+          LAST_TAG=$(git describe --tags --abbrev=0 2>/dev/null || echo "")
+          {
+            echo "changelog<<EOF"
+            if [ -n "$LAST_TAG" ]; then
+              git log "${LAST_TAG}..HEAD" --pretty=format:"- %s (%h)" --no-merges
+            else
+              git log -n 10 --pretty=format:"- %s (%h)" --no-merges
+            fi
+            echo ""
+            echo "EOF"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: moodle-oled-android
+          path: moodle-oled.apk
+
+  build-windows:
+    needs: [detect-changes]
+    if: needs.detect-changes.outputs.build_windows == 'true'
+    runs-on: windows-latest
+    timeout-minutes: 30
+
+    steps:
+      - name: Checkout oled-custom
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 30
+
+      - name: Setup Node.js 24
+        uses: actions/setup-node@v7
+        with:
+          node-version: "24"
+          cache: "npm"
+
+      - name: Setup Rust stable
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache Rust cargo build
+        uses: actions/cache@v6
+        with:
+          path: |
+            ~/.cargo/bin/
+            ~/.cargo/registry/index/
+            ~/.cargo/registry/cache/
+            ~/.cargo/git/db/
+            desktop-tauri/src-tauri/target/
+          key: tauri-win-${{ hashFiles('desktop-tauri/src-tauri/Cargo.toml') }}
+          restore-keys: |
+            tauri-win-
+
+      - name: Cache node_modules
+        id: cache-node-modules
+        uses: actions/cache@v6
+        with:
+          path: node_modules
+          key: node-modules-win-node24-${{ hashFiles('package-lock.json') }}
+
+      - name: Install npm dependencies
+        if: steps.cache-node-modules.outputs.cache-hit != 'true'
+        run: npm install --no-audit --no-fund
+
+      - name: Cache Angular build cache
+        uses: actions/cache@v6
+        with:
+          path: .angular/cache
+          key: angular-cache-win-${{ hashFiles('package-lock.json') }}-${{ github.sha }}
+          restore-keys: |
+            angular-cache-win-${{ hashFiles('package-lock.json') }}-
+            angular-cache-win-
+
+      - name: Fetch French langpack (fr.json)
+        shell: pwsh
+        run: |
+          node -e "
+            const fs = require('fs');
+            (async () => {
+              const cfg = JSON.parse(fs.readFileSync('moodle.config.json', 'utf8'));
+              const ver = String(cfg.versionname || '5.3').split('.').slice(0, 2).join('.');
+              let res = await fetch('https://raw.githubusercontent.com/moodlehq/moodle-local_moodlemobileapp/langpack_' + ver + '/fr.json');
+              if (!res.ok) {
+                res = await fetch('https://raw.githubusercontent.com/moodlehq/moodle-local_moodlemobileapp/langpack_5.3/fr.json');
+              }
+              if (!res.ok) throw new Error('Failed to fetch fr.json: HTTP ' + res.status);
+              const fr = await res.json();
+              const idx = JSON.parse(fs.readFileSync('scripts/langindex.json', 'utf8'));
+              const filtered = {};
+              for (const k of Object.keys(idx).sort()) {
+                if (Object.prototype.hasOwnProperty.call(fr, k)) filtered[k] = fr[k];
+              }
+              fs.mkdirSync('src/assets/lang', { recursive: true });
+              for (const f of fs.readdirSync('src/assets/lang')) {
+                if (f !== 'fr.json' && f !== 'en.json') fs.unlinkSync('src/assets/lang/' + f);
+              }
+              fs.writeFileSync('src/assets/lang/fr.json', JSON.stringify(filtered, null, 2));
+            })();
+          "
+
+      - name: Build Angular desktop frontend (with wa-sqlite emulator)
+        shell: pwsh
+        env:
+          NODE_OPTIONS: "--max-old-space-size=8192"
+          NODE_ENV: "production"
+        run: |
+          npm run ionic:build:before
+          node -e "require('./scripts/copy-assets.js')({ project: { dir: process.cwd(), srcDir: process.cwd() + '/src' } })"
+          npx ng build --configuration=desktop
+          if (-not (Test-Path "www/assets/lib/wa-sqlite/wa-sqlite-async.wasm")) { throw "Missing wa-sqlite-async.wasm in www!" }
+
+      - name: Build Tauri Windows installer (.exe)
+        working-directory: desktop-tauri
+        run: npx -y @tauri-apps/cli@2 build --bundles nsis
+
+      - name: Prepare Windows installer asset
+        shell: pwsh
+        run: |
+          $exe = Get-ChildItem "desktop-tauri/src-tauri/target/release/bundle/nsis/*.exe" | Select-Object -First 1
+          if (-not $exe) { throw "NSIS installer not found!" }
+          Copy-Item $exe.FullName "moodle-desktop-windows-setup.exe" -Force
+
+      - name: Upload Windows installer artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: moodle-oled-windows
+          path: moodle-desktop-windows-setup.exe
+
+  release:
+    needs: [detect-changes, build-android, build-windows]
+    if: always() && (needs.build-android.result == 'success' || needs.build-windows.result == 'success')
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout oled-custom
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 30
+
+      - name: Download Android APK (built)
+        if: needs.build-android.result == 'success'
+        uses: actions/download-artifact@v8
+        with:
+          name: moodle-oled-android
+          path: release-assets
+
+      - name: Reuse Android APK from previous release
+        if: needs.build-android.result == 'skipped' && needs.detect-changes.outputs.last_tag != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p release-assets
+          gh release download "${{ needs.detect-changes.outputs.last_tag }}" \
+            --repo "${{ github.repository }}" \
+            --pattern "moodle-oled.apk" \
+            --dir release-assets
+
+      - name: Download Windows installer (built)
+        if: needs.build-windows.result == 'success'
+        uses: actions/download-artifact@v8
+        with:
+          name: moodle-oled-windows
+          path: release-assets
+
+      - name: Reuse Windows installer from previous release
+        if: needs.build-windows.result == 'skipped' && needs.detect-changes.outputs.last_tag != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p release-assets
+          gh release download "${{ needs.detect-changes.outputs.last_tag }}" \
+            --repo "${{ github.repository }}" \
+            --pattern "moodle-desktop-windows-setup.exe" \
+            --dir release-assets || \
+          gh release download "${{ needs.detect-changes.outputs.last_tag }}" \
+            --repo "${{ github.repository }}" \
+            --pattern "moodle-oled-windows-setup.exe" \
+            --dir release-assets
+
+      - name: Extract version tag and changelog
+        id: meta
+        run: |
+          VER=$(node -p "require('./package.json').version")
+          DATE=$(date -u +%Y%m%d-%H%M)
+          echo "tag=v${VER}-oled-${DATE}" >> "$GITHUB_OUTPUT"
+          echo "version=${VER}" >> "$GITHUB_OUTPUT"
+          LAST_TAG=$(git describe --tags --abbrev=0 2>/dev/null || echo "")
+          {
+            echo "changelog<<EOF"
+            if [ -n "$LAST_TAG" ]; then
+              git log "${LAST_TAG}..HEAD" --pretty=format:"- %s (%h)" --no-merges
+            else
+              git log -n 10 --pretty=format:"- %s (%h)" --no-merges
+            fi
+            echo ""
+            echo "EOF"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Publish GitHub Release (Android APK + Windows Setup)
+        uses: softprops/action-gh-release@v3
+        with:
+          tag_name: ${{ steps.meta.outputs.tag }}
+          name: "Moodle OLED ${{ steps.meta.outputs.version }} (${{ steps.meta.outputs.tag }})"
+          body_path: RELEASE_NOTES.md
+          files: |
+            release-assets/*

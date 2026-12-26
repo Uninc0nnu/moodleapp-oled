@@ -355,6 +355,9 @@ export class CoreAuthenticatedSite extends CoreUnauthenticatedSite {
         preSets.getFromCache = preSets.getFromCache ?? true;
         preSets.saveToCache = preSets.saveToCache ?? true;
         preSets.reusePending = preSets.reusePending ?? true;
+        if (preSets.getFromCache && preSets.updateInBackground === undefined) {
+            preSets.updateInBackground = true;
+        }
 
         return this.requestObservable<T>(method, data, preSets);
     }

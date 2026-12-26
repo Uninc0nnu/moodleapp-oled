@@ -233,6 +233,21 @@ export class CoreAppProvider {
         CoreRedirects.storeRedirect(siteId, redirectData);
     }
 
+    protected systemUiRetryScheduled = false;
+
+    protected scheduleSystemUiRetry(): void {
+        if (this.systemUiRetryScheduled) {
+            return;
+        }
+        this.systemUiRetryScheduled = true;
+        CorePlatform.ready().then(() => {
+            this.systemUiRetryScheduled = false;
+            this.setSystemUIColors();
+        }).catch(() => {
+            this.systemUiRetryScheduled = false;
+        });
+    }
+
     /**
      * Set System UI Colors.
      */
@@ -252,13 +267,63 @@ export class CoreAppProvider {
         }
 
         if (!color) {
-            // Get the default color to change it.
-            color = CoreColors.getToolbarBackgroundColor();
+            const cls = document.documentElement.classList;
+            const isDark = cls.contains('dark');
+            const mode = (window as unknown as { __oledStatusBarTheme?: string }).__oledStatusBarTheme
+                || localStorage.getItem('oled_status_bar_theme')
+                || 'match';
+
+            if (mode === 'oled') {
+                color = isDark ? '#000000' : '#ffffff';
+            } else if (mode === 'accent') {
+                const raw = getComputedStyle(document.documentElement).getPropertyValue('--primary').trim();
+                if (/^#[0-9a-f]{6}$/i.test(raw) && isDark) {
+                    const r = Math.round(parseInt(raw.slice(1, 3), 16) * 0.25);
+                    const g = Math.round(parseInt(raw.slice(3, 5), 16) * 0.25);
+                    const b = Math.round(parseInt(raw.slice(5, 7), 16) * 0.25);
+                    color = `#${r.toString(16).padStart(2, '0')}${g.toString(16).padStart(2, '0')}${b.toString(16).padStart(2, '0')}`;
+                } else {
+                    color = /^#[0-9a-f]{6}$/i.test(raw) ? raw : CoreColors.getToolbarBackgroundColor();
+                }
+            } else if (mode === 'tab') {
+                const tab = (window as unknown as { __oledActiveTab?: string }).__oledActiveTab || 'courses';
+                const darkMap: Record<string, string> = {
+                    courses: '#071326',
+                    messages: '#071b16',
+                    notifications: '#1a1106',
+                    calendar: '#150b24',
+                    more: '#111216',
+                };
+                const lightMap: Record<string, string> = {
+                    courses: '#eef5ff',
+                    messages: '#ecfdf5',
+                    notifications: '#fff7ed',
+                    calendar: '#f5f3ff',
+                    more: '#f3f4f6',
+                };
+                color = isDark ? (darkMap[tab] || '#000000') : (lightMap[tab] || '#ffffff');
+            } else if (cls.contains('oled-sky-active')) {
+                const skyTop = document.documentElement.style.getPropertyValue('--oled-sky-top').trim();
+                color = /^#[0-9a-f]{6}$/i.test(skyTop) ? skyTop : CoreColors.getToolbarBackgroundColor();
+            } else {
+                color = CoreColors.getToolbarBackgroundColor();
+            }
         }
 
         this.logger.debug(`Set status bar color ${color}`);
 
-        StatusBar.backgroundColorByHexString(color);
+        if (!(window as unknown as { StatusBar?: unknown }).StatusBar) {
+            this.scheduleSystemUiRetry();
+
+            return;
+        }
+        if (color && /^#[0-9a-f]{3,8}$/i.test(color)) {
+            try {
+                StatusBar.backgroundColorByHexString(color);
+            } catch {
+                // Ignore StatusBar errors before plugin init.
+            }
+        }
     }
 
     /**
@@ -272,14 +337,45 @@ export class CoreAppProvider {
         }
 
         if (!color) {
-            // Get the default color to change it.
-            color = CoreColors.getBottomPageBackgroundColor();
+            const cls = document.documentElement.classList;
+            if (cls.contains('oled-sky-active')) {
+                const skyBottom = document.documentElement.style.getPropertyValue('--oled-sky-bottom').trim();
+                if (/^#[0-9a-f]{6}$/i.test(skyBottom)) {
+                    color = skyBottom;
+                }
+            }
+            if (!color) {
+                if (cls.contains('dark')) {
+                    color = cls.contains('oled-surface-carbon')
+                        ? '#121316'
+                        : cls.contains('oled-surface-midnight')
+                            ? '#070d1a'
+                            : cls.contains('oled-surface-forest')
+                                ? '#06120d'
+                                : '#000000';
+                } else {
+                    color = CoreColors.getBottomPageBackgroundColor();
+                }
+            }
         }
 
         this.logger.debug(`Set navigation bar color ${color}`);
 
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        (<any> window).StatusBar.navigationBackgroundColorByHexString(color);
+        const sb = (window as unknown as {
+            StatusBar?: { navigationBackgroundColorByHexString?: (c: string) => void };
+        }).StatusBar;
+        if (!sb) {
+            this.scheduleSystemUiRetry();
+
+            return;
+        }
+        if (typeof sb.navigationBackgroundColorByHexString === 'function' && color && /^#[0-9a-f]{3,8}$/i.test(color)) {
+            try {
+                sb.navigationBackgroundColorByHexString(color);
+            } catch {
+                // Ignore StatusBar errors before plugin init.
+            }
+        }
     }
 
     /**

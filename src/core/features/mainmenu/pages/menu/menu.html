@@ -2,9 +2,26 @@
     (ionTabsDidChange)="tabChanged($event)" [class.tabshidden]="hiddenAnimationFinished()">
 
     <ion-tab-bar [slot]="tabsPlacement() === 'side' ? 'top' : 'bottom'" class="mainmenu-tabs"
+        [class.dock-hidden]="dockHidden()"
+        [class.dock-style-oled]="dockStyle() === 'oled'"
+        [class.dock-style-classic]="dockStyle() === 'classic'"
+        [class.dock-size-compact]="dockSize() === 'compact'"
+        [class.dock-size-wide]="dockSize() === 'wide'"
+        [class.dock-show-labels]="dockShowLabels()"
+        [class.dock-ind-ring]="dockIndicatorStyle() === 'ring'"
+        [class.dock-ind-dot]="dockIndicatorStyle() === 'dot'"
+        [class.dock-ind-icon-only]="dockIndicatorStyle() === 'icon-only'"
+        [class.dock-pill-accent]="dockPillTint() === 'accent'"
+        [class.dock-badge-dot]="dockBadgeStyle() === 'dot'"
+        [class.dock-badge-hidden]="dockBadgeStyle() === 'hidden'"
+        (touchstart)="onDockTouchStart($event)" (touchmove)="onDockTouchMove($event)" (touchend)="onDockTouchEnd()"
         [class.slide-in-bottom-animation]="visibility() === 'visible'" [class.slide-out-bottom-animation]="visibility() === 'hidden'">
-        <core-loading [hideUntil]="loaded()" [placeholderType]="tabsPlacement() === 'bottom' ? 'rowwrap' : 'column'"
-            [placeholderLimit]="loadingTabsLength" />
+        @if (!loaded()) {
+            <core-loading [hideUntil]="loaded()" [placeholderType]="tabsPlacement() === 'bottom' ? 'rowwrap' : 'column'"
+                [placeholderLimit]="loadingTabsLength" />
+        }
+
+        <span class="oled-dock-indicator" aria-hidden="true"></span>
 
         @if (loaded() && tabsPlacement() === 'side') {
             <core-user-menu-button [alwaysShow]="true" />
@@ -12,7 +29,9 @@
 
         @for (tab of tabs; track tab.page) {
             <ion-tab-button (keydown)="tabAction.keyDown(tab.page, $event)" (keyup)="tabAction.keyUp(tab.page, $event)"
-                [hidden]="!loaded() && tab.hide" [tab]="tab.page" [disabled]="tab.hide" layout="label-hide" class="{{tab.class}}"
+                (click)="onTabButtonClick(tab.page)"
+                [hidden]="(!loaded() && tab.hide) || isTabHidden(tab.page)" [tab]="tab.page" [attr.data-tab]="tab.page" [disabled]="tab.hide"
+                [layout]="dockShowLabels() ? 'icon-top' : 'label-hide'" class="{{tab.class}}"
                 [selected]="tab.page === selectedTab" [tabindex]="selectedTab === tab.page ? 0 : -1" [attr.aria-controls]="tab.id">
                 <ion-icon class="core-tab-icon" [name]="tab.icon" aria-hidden="true" />
                 <ion-label aria-hidden="true">{{ tab.title | translate }}</ion-label>
@@ -29,11 +48,13 @@
         }
 
         <ion-tab-button (keydown)="tabAction.keyDown(morePageName, $event)" (keyup)="tabAction.keyUp(morePageName, $event)"
-            [hidden]="!loaded()" [tab]="morePageName" layout="label-hide" [tabindex]="selectedTab === morePageName ? 0 : -1"
+            (click)="onTabButtonClick(morePageName)"
+            [hidden]="!loaded()" [tab]="morePageName" [attr.data-tab]="morePageName"
+            [layout]="dockShowLabels() ? 'icon-top' : 'label-hide'" [tabindex]="selectedTab === morePageName ? 0 : -1"
             [attr.aria-controls]="morePageName">
-            <ion-icon class="core-tab-icon" name="ellipsis-horizontal" aria-hidden="true" />
-            <ion-label aria-hidden="true">{{ 'core.more' | translate }}</ion-label>
-            <span class="sr-only">{{ 'core.more' | translate }}</span>
+            <ion-icon class="core-tab-icon" name="fas-gears" aria-hidden="true" />
+            <ion-label aria-hidden="true">{{ 'core.settings.settings' | translate }}</ion-label>
+            <span class="sr-only">{{ 'core.settings.settings' | translate }}</span>
             @if (moreBadge) {
                 <ion-badge class="core-tab-badge" aria-hidden="true">{{ moreBadge }}</ion-badge>
                 @if (moreBadgeA11yText) {
@@ -45,6 +66,12 @@
         </ion-tab-button>
     </ion-tab-bar>
 </ion-tabs>
+@if (showScrollToTop()) {
+    <button type="button" class="oled-scroll-top-btn" [class.scroll-top-right]="scrollToTopSide() === 'right'"
+        (click)="scrollToTop()" aria-label="Retour en haut">
+        <ion-icon name="chevron-up" aria-hidden="true" />
+    </button>
+}
 <div class="core-network-message" [hidden]="!showTabs">
     <div class="core-online-message">
         {{ "core.youreonline" | translate }}

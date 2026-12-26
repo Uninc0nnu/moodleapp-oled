@@ -210,7 +210,38 @@ export class CoreOpener {
         }
 
         CoreAnalytics.logEvent({ type: CoreAnalyticsEventType.OPEN_LINK, link: originaUrl });
+
+        const tauriInvoke = CoreOpener.getTauriInvoke();
+        if (tauriInvoke) {
+            await tauriInvoke('open_external_url', { url }).catch((err) => {
+                alert(`Erreur ouverture navigateur: ${String(err)}`);
+            });
+
+            return;
+        }
+
         window.open(url, '_system');
+    }
+
+    protected static getTauriInvoke(): ((cmd: string, args?: Record<string, unknown>) => Promise<unknown>) | undefined {
+        const win = window as unknown as {
+            __TAURI__?: { core?: { invoke?: (cmd: string, args?: Record<string, unknown>) => Promise<unknown> } };
+            __TAURI_INTERNALS__?: { invoke?: (cmd: string, args?: Record<string, unknown>) => Promise<unknown> };
+        };
+
+        if (!win.__TAURI__ && !win.__TAURI_INTERNALS__) {
+            return undefined;
+        }
+
+        return async (cmd: string, args?: Record<string, unknown>): Promise<unknown> => {
+            const targetUrl = String(args?.launchUrl ?? args?.url ?? '');
+            const res = await fetch(`http://moodleipc.localhost/${cmd}?url=${encodeURIComponent(targetUrl)}`);
+            if (!res.ok) {
+                throw new Error((await res.text()) || `HTTP ${res.status}`);
+            }
+
+            return undefined;
+        };
     }
 
     /**
@@ -270,6 +301,8 @@ export class CoreOpener {
     }
 
     private static iabInstance?: InAppBrowserObject;
+    static pendingSSOLaunchUrl: string | null = null;
+    static pendingSSORelaunched = false;
 
     /**
      * Close the InAppBrowser window.
@@ -330,6 +363,27 @@ export class CoreOpener {
             url = CoreUrl.addParamsToUrl(url, { lang: CoreLang.getCurrentLanguageSync(CoreLangFormat.LMS) }, {
                 checkAutoLoginUrl: originalUrl !== url,
             });
+        }
+
+        if (url.includes('/admin/tool/mobile/launch.php') && url.includes('passport=')) {
+            CoreOpener.pendingSSOLaunchUrl = url;
+            CoreOpener.pendingSSORelaunched = false;
+        }
+
+        // On Tauri Desktop (Windows), open a native WebView2 SSO window for launch.php or system browser for other URLs.
+        const tauriInvoke = CoreOpener.getTauriInvoke();
+        if (tauriInvoke) {
+            const cmd = url.includes('/admin/tool/mobile/launch.php') ? 'open_sso_login' : 'open_external_url';
+            const args = cmd === 'open_sso_login' ? { launchUrl: url } : { url };
+            tauriInvoke(cmd, args).catch((err) => {
+                alert(`Erreur Tauri (${cmd}): ${String(err)}`);
+            });
+
+            return {
+                on: () => ({ subscribe: () => ({ unsubscribe: () => {} }) }),
+                close: () => {},
+                executeScript: async () => [],
+            } as unknown as InAppBrowserObject;
         }
 
         CoreOpener.iabInstance = InAppBrowser.create(url, '_blank', iabOptions);

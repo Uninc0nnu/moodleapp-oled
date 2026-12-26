@@ -4,34 +4,381 @@
             <ion-back-button [text]="'core.back' | translate" />
         </ion-buttons>
         <ion-title>
-            <h1>{{ 'addon.calendar.calendar' | translate }}</h1>
-            @if (!showCalendar) {
-                <p class="subheading">{{ 'addon.calendar.upcomingevents' | translate }}</p>
+            @if (showTimetable) {
+                <h1>Emploi du temps {{ selectedSemester }}</h1>
+            } @else {
+                <h1>{{ 'addon.calendar.calendar' | translate }}</h1>
+                @if (!showCalendar) {
+                    <p class="subheading">{{ 'addon.calendar.upcomingevents' | translate }}</p>
+                }
             }
         </ion-title>
         <ion-buttons slot="end">
-            <ion-button fill="clear" (click)="openFilter()" [ariaLabel]="'core.filter' | translate">
-                <ion-icon slot="icon-only" name="fas-filter" aria-hidden="true" />
-            </ion-button>
-            <core-context-menu>
-                @if (showCalendar) {
-                    <core-context-menu-item [priority]="800" [content]="'addon.calendar.upcomingevents' | translate"
-                        iconAction="fas-table-list" (action)="toggleDisplay()" />
-                } @else {
-                    <core-context-menu-item [priority]="800" [content]="'addon.calendar.monthlyview' | translate"
-                        iconAction="fas-calendar-days" (action)="toggleDisplay()" />
-                }
-                <core-context-menu-item [priority]="600" [content]="'core.settings.settings' | translate" (action)="openSettings()"
-                    iconAction="fas-gears" />
-                <core-context-menu-item [hidden]="!loaded || !hasOffline || !isOnline()" [priority]="400"
-                    [content]="'core.settings.synchronizenow' | translate" (action)="doRefresh(undefined, $event, true)"
-                    [iconAction]="syncIcon" [closeOnClick]="false" />
-            </core-context-menu>
+            @if (showTimetable) {
+                <ion-button fill="clear" (click)="toggleTimetableEditMode()" [color]="timetableEditMode ? 'primary' : undefined"
+                    aria-label="Modifier l'emploi du temps">
+                    <ion-icon slot="icon-only" [name]="timetableEditMode ? 'fas-check' : 'fas-pen'" aria-hidden="true" />
+                </ion-button>
+                <ion-button fill="clear" (click)="scanTimetable()" [disabled]="timetableLoading" aria-label="Scanner Moodle S2">
+                    <ion-icon slot="icon-only" name="fas-rotate" aria-hidden="true" />
+                </ion-button>
+                <ion-button fill="clear" (click)="toggleTimetableMode()" aria-label="Calendrier des examens">
+                    <ion-icon slot="icon-only" name="fas-calendar-days" aria-hidden="true" />
+                </ion-button>
+            } @else {
+                <ion-button fill="clear" (click)="toggleTimetableMode()" aria-label="Emploi du temps S2">
+                    <ion-icon slot="icon-only" name="fas-clock" aria-hidden="true" />
+                </ion-button>
+                <ion-button fill="clear" (click)="openFilter()" [ariaLabel]="'core.filter' | translate">
+                    <ion-icon slot="icon-only" name="fas-filter" aria-hidden="true" />
+                </ion-button>
+                <core-context-menu>
+                    @if (showCalendar) {
+                        <core-context-menu-item [priority]="800" [content]="'addon.calendar.upcomingevents' | translate"
+                            iconAction="fas-table-list" (action)="toggleDisplay()" />
+                    } @else {
+                        <core-context-menu-item [priority]="800" [content]="'addon.calendar.monthlyview' | translate"
+                            iconAction="fas-calendar-days" (action)="toggleDisplay()" />
+                    }
+                    <core-context-menu-item [priority]="600" [content]="'core.settings.settings' | translate" (action)="openSettings()"
+                        iconAction="fas-gears" />
+                    <core-context-menu-item [hidden]="!loaded || !hasOffline || !isOnline()" [priority]="400"
+                        [content]="'core.settings.synchronizenow' | translate" (action)="doRefresh(undefined, $event, true)"
+                        [iconAction]="syncIcon" [closeOnClick]="false" />
+                </core-context-menu>
+            }
             <core-user-menu-button />
         </ion-buttons>
     </ion-toolbar>
 </ion-header>
 <ion-content>
+    @if (showTimetable) {
+        <ion-refresher slot="fixed" (ionRefresh)="refreshTimetable($event.target)">
+            <ion-refresher-content pullingText="Scanner l'emploi du temps S2..." />
+        </ion-refresher>
+
+        <div class="oled-timetable-wrap">
+            <div class="oled-tt-layout">
+            <div class="oled-tt-sidebar">
+            <div class="oled-tt-days" style="margin-bottom: 10px;">
+                <button type="button" [class.active]="selectedSemester === 'S1'" (click)="switchSemester('S1')">
+                    Semestre 1
+                </button>
+                <button type="button" [class.active]="selectedSemester === 'S2'" (click)="switchSemester('S2')">
+                    Semestre 2
+                </button>
+            </div>
+
+            <div class="oled-tt-header-card">
+                <div class="oled-tt-meta">
+                    <span class="oled-tt-title">
+                        @if (selectedTimetableGroup) {
+                            Classe : {{ selectedTimetableGroup }}
+                        } @else {
+                            {{ selectedSemester === 'S1' ? 'Semestre 1' : 'Semestre 2' }} — Choisis ta classe
+                        }
+                    </span>
+                    <span class="oled-tt-sub">
+                        @if (timetableLoading) {
+                            Scan des cours & PDF {{ selectedSemester }} en cours...
+                        } @else if (timetableData?.pdfFilesFound?.length) {
+                            {{ timetableData!.pdfFilesFound.length }} PDF analysé(s) · {{ filteredSlots().length }} créneau(x)
+                        } @else if (timetableData) {
+                            {{ timetableData.s2Courses.length }} cours {{ selectedSemester }} détecté(s)
+                        } @else {
+                            Appuie sur rafraîchir pour scanner Moodle
+                        }
+                    </span>
+                </div>
+            </div>
+
+            @if (timetableData && filteredSlots().length > 0) {
+                @let hours = totalHoursSummary();
+                <div class="oled-tt-hours-card">
+                    <div class="oled-tt-hours-top">
+                        <span class="oled-tt-hours-label">Volume horaire</span>
+                        <span class="oled-tt-hours-total">
+                            {{ hours.total }} / sem.
+                            @if (hours.day !== null) {
+                                <span class="oled-tt-hours-day">· {{ selectedDay.slice(0, 3) }} : {{ hours.day }}</span>
+                            }
+                        </span>
+                    </div>
+                    @if (hours.byType.length > 0) {
+                        <div class="oled-tt-hours-pills">
+                            @for (item of hours.byType; track item.label) {
+                                <span class="oled-tt-hours-pill" [class]="'type-' + item.cls">
+                                    {{ item.label }} : {{ item.value }}
+                                </span>
+                            }
+                        </div>
+                    }
+                </div>
+            }
+
+            <div class="oled-tt-class-input-row">
+                <ion-input [(ngModel)]="manualGroupInput" placeholder="Ta classe {{ selectedSemester }} (ex. MI-4B)"
+                    (keyup.enter)="applyManualGroup()" clearInput="true" />
+                <ion-button size="small" (click)="applyManualGroup()">OK</ion-button>
+                <ion-button size="small" fill="outline" (click)="pdfFileInput.click()" [disabled]="timetableLoading"
+                    aria-label="Importer un PDF">
+                    <ion-icon slot="icon-only" name="fas-file-pdf" aria-hidden="true" />
+                </ion-button>
+                <input #pdfFileInput type="file" accept="application/pdf,.pdf" hidden (change)="onPdfFileSelected($event)" />
+            </div>
+
+            @if (timetableData && timetableData.availableGroups.length > 0) {
+                <div class="oled-tt-class-input-row">
+                    <ion-select [value]="selectedTimetableGroup" (ionChange)="selectTimetableGroup($event.detail.value)"
+                        interface="popover" placeholder="Choisir un groupe" label="Groupe" labelPlacement="start">
+                        @for (grp of timetableData.availableGroups; track grp) {
+                            <ion-select-option [value]="grp">{{ grp }}</ion-select-option>
+                        }
+                    </ion-select>
+                </div>
+            }
+            </div>
+
+            <div class="oled-tt-main">
+
+            @if (timetableEditMode) {
+                <div class="oled-tt-edit-banner">
+                    <span>Mode édition — touche un créneau pour le modifier</span>
+                    <ion-button size="small" (click)="openAddSlot()">
+                        <ion-icon slot="start" name="fas-plus" aria-hidden="true" />
+                        Ajouter
+                    </ion-button>
+                </div>
+            }
+
+            @if (showSlotEditor) {
+                <div class="oled-tt-editor-card">
+                    <h4>{{ editingSlotRef ? 'Modifier le créneau' : 'Nouveau créneau' }}</h4>
+
+                    <div class="oled-tt-form-row">
+                        <label>
+                            <span>Jour</span>
+                            <select [(ngModel)]="slotForm.day">
+                                @for (day of timetableDays; track day) {
+                                    <option [value]="day">{{ day }}</option>
+                                }
+                            </select>
+                        </label>
+                        <label>
+                            <span>Type</span>
+                            <select [(ngModel)]="slotForm.type">
+                                <option value="CS">Cours (CM/CS)</option>
+                                <option value="TD">TD</option>
+                                <option value="TME">TME</option>
+                                <option value="TP">TP</option>
+                                <option value="REM">Remédiation</option>
+                                <option value="OTHER">Autre</option>
+                            </select>
+                        </label>
+                    </div>
+
+                    <div class="oled-tt-form-row">
+                        <label>
+                            <span>Début</span>
+                            <input type="time" [(ngModel)]="slotForm.startTime" />
+                        </label>
+                        <label>
+                            <span>Fin</span>
+                            <input type="time" [(ngModel)]="slotForm.endTime" />
+                        </label>
+                    </div>
+
+                    <label class="oled-tt-form-full">
+                        <span>Matière / Titre</span>
+                        <input type="text" [(ngModel)]="slotForm.title" placeholder="ex. TD UL1MA002 Algèbre" />
+                    </label>
+
+                    <div class="oled-tt-form-row">
+                        <label>
+                            <span>Salle (optionnel)</span>
+                            <input type="text" [(ngModel)]="slotForm.room" placeholder="ex. 45-55 104" />
+                        </label>
+                        <label>
+                            <span>Groupe (optionnel)</span>
+                            <input type="text" [(ngModel)]="slotForm.subGroup" placeholder="ex. Groupe B" />
+                        </label>
+                    </div>
+
+                    <div class="oled-tt-editor-actions">
+                        @if (editingSlotRef) {
+                            <ion-button size="small" color="danger" fill="outline" (click)="deleteTimetableSlot(editingSlotRef)">
+                                Supprimer
+                            </ion-button>
+                        }
+                        <span style="flex: 1;"></span>
+                        <ion-button size="small" fill="outline" (click)="cancelSlotEditor()">Annuler</ion-button>
+                        <ion-button size="small" (click)="saveSlotEditor()" [disabled]="!slotForm.title.trim()">
+                            Enregistrer
+                        </ion-button>
+                    </div>
+                </div>
+            }
+
+            @if (timetableLoading && !timetableData) {
+                <div class="oled-tt-empty">
+                    <ion-spinner />
+                    <p style="margin-top: 10px;">Scan de tes cours S2, groupes et PDF en cours...</p>
+                </div>
+            } @else if (timetableData && timetableData.slots.length > 0) {
+                <div class="oled-tt-days">
+                    @for (day of timetableDays; track day) {
+                        <button type="button" [class.active]="selectedDay === day" (click)="selectedDay = day">
+                            {{ day.slice(0, 3) }}
+                        </button>
+                    }
+                    @if (isDesktop) {
+                        <button type="button" [class.active]="selectedDay === 'ALL'" (click)="selectedDay = 'ALL'">
+                            Sem.
+                        </button>
+                    }
+                </div>
+
+                @if (selectedDay === 'ALL') {
+                    <div class="oled-tt-week-grid">
+                    @for (day of timetableDays; track day) {
+                        @if (slotsForDay(day).length > 0) {
+                            <div class="oled-tt-week-col">
+                            <div class="oled-tt-day-heading">{{ day }}</div>
+                            @for (slot of slotsForDay(day); track $index) {
+                                <div class="oled-tt-slot" [class]="'oled-tt-slot slot-' + slot.type.toLowerCase()"
+                                    [style.border-left-color]="getUeColor(slot) || null"
+                                    (click)="openTimetableSlot(slot)">
+                                    <div class="oled-tt-time">
+                                        <span>{{ slot.startLabel }}</span>
+                                        <span class="end">{{ slot.endLabel }}</span>
+                                    </div>
+                                    <div class="oled-tt-body">
+                                        <div class="oled-tt-slot-title">{{ slot.title }}</div>
+                                        <div class="oled-tt-slot-meta">
+                                            <span class="oled-tt-pill">{{ slot.typeLabel }}</span>
+                                            @if (slot.room) {
+                                                <span>{{ slot.room === 'CF' ? 'Salle : voir Moodle' : slot.room }}</span>
+                                            }
+                                            @if (slot.subGroup) {
+                                                <span>· {{ slot.subGroup }}</span>
+                                            }
+                                        </div>
+                                    </div>
+                                    @if (timetableEditMode) {
+                                        <div class="oled-tt-slot-actions">
+                                            <button type="button" (click)="openEditSlot(slot, $event)" aria-label="Modifier">
+                                                <ion-icon name="fas-pen" aria-hidden="true" />
+                                            </button>
+                                            <button type="button" class="danger" (click)="deleteTimetableSlot(slot, $event)" aria-label="Supprimer">
+                                                <ion-icon name="fas-trash" aria-hidden="true" />
+                                            </button>
+                                        </div>
+                                    }
+                                </div>
+                            }
+                            </div>
+                        }
+                    }
+                    </div>
+                } @else {
+                    @if (slotsForDay(selectedDay).length === 0) {
+                        <div class="oled-tt-empty">
+                            <h3>Aucun cours le {{ selectedDay }}</h3>
+                            <p>Pas de créneau trouvé pour {{ selectedTimetableGroup || 'ton groupe' }} ce jour-là.</p>
+                            <ion-button size="small" fill="outline" (click)="openAddSlot()">
+                                Ajouter un créneau
+                            </ion-button>
+                        </div>
+                    } @else {
+                        @for (slot of slotsForDay(selectedDay); track $index; let i = $index) {
+                            <div class="oled-tt-slot" [class]="'oled-tt-slot slot-' + slot.type.toLowerCase()"
+                                [class.slot-past]="isSlotPast(slot)"
+                                [class.slot-hidden]="isSlotHidden(slot)"
+                                [style.border-left-color]="getUeColor(slot) || null"
+                                (touchstart)="onSlotTouchStart($event)"
+                                (touchmove)="onSlotTouchMove($event)"
+                                (touchend)="onSlotTouchEnd(slot, $event)"
+                                (touchcancel)="onSlotTouchCancel($event)"
+                                (click)="openTimetableSlot(slot)">
+                                <div class="oled-tt-time">
+                                    <span>{{ slot.startLabel }}</span>
+                                    <span class="end">{{ slot.endLabel }}</span>
+                                </div>
+                                <div class="oled-tt-body">
+                                    <div class="oled-tt-slot-title">
+                                        {{ slot.title }}
+                                        @if (isSlotHidden(slot)) {
+                                            <span class="oled-tt-cancelled-badge">Annulé</span>
+                                        }
+                                    </div>
+                                    <div class="oled-tt-slot-meta">
+                                        <span class="oled-tt-pill">{{ slot.typeLabel }}</span>
+                                        @if (slot.room) {
+                                            <span>{{ slot.room === 'CF' ? 'Salle : voir Moodle' : slot.room }}</span>
+                                        }
+                                        @if (slot.subGroup) {
+                                            <span>· {{ slot.subGroup }}</span>
+                                        }
+                                    </div>
+                                </div>
+                                @if (timetableEditMode) {
+                                    <div class="oled-tt-slot-actions">
+                                        <input type="color" class="oled-tt-color-picker"
+                                            [value]="getUeColor(slot) || '#3b82f6'"
+                                            (click)="$event.stopPropagation()"
+                                            (input)="setUeColor(slot, $any($event.target).value, $event)"
+                                            title="Couleur de l'UE" />
+                                        <button type="button" (click)="toggleSlotHidden(slot, $event)"
+                                            [attr.aria-label]="isSlotHidden(slot) ? 'Réafficher' : 'Masquer'">
+                                            <ion-icon [name]="isSlotHidden(slot) ? 'fas-eye' : 'fas-eye-slash'" aria-hidden="true" />
+                                        </button>
+                                        <button type="button" (click)="openEditSlot(slot, $event)" aria-label="Modifier">
+                                            <ion-icon name="fas-pen" aria-hidden="true" />
+                                        </button>
+                                        <button type="button" class="danger" (click)="deleteTimetableSlot(slot, $event)" aria-label="Supprimer">
+                                            <ion-icon name="fas-trash" aria-hidden="true" />
+                                        </button>
+                                    </div>
+                                }
+                            </div>
+                            @if (gapAfterSlot(selectedDay, i); as gap) {
+                                <div class="oled-tt-gap">Pause · {{ gap }}</div>
+                            }
+                        }
+                    }
+                }
+            } @else {
+                <div class="oled-tt-empty">
+                    <h3>Aucun emploi du temps chargé ({{ selectedSemester }})</h3>
+                    <p>
+                        @if (timetableData?.folderFound) {
+                            Le dossier « Emploi du temps du {{ selectedSemester === 'S1' ? 'semestre 1' : 'semestre 2' }} » a été trouvé, mais aucun créneau n'a été extrait. Tu peux importer ton PDF ou ajouter tes créneaux manuellement.
+                        } @else {
+                            Appuie sur « Scanner Moodle », « Importer un PDF » ou « Ajouter un créneau » pour configurer ton emploi du temps {{ selectedSemester }}.
+                        }
+                    </p>
+                    <ion-button size="small" (click)="scanTimetable()" [disabled]="timetableLoading">
+                        Scanner Moodle
+                    </ion-button>
+                    <ion-button size="small" fill="outline" (click)="pdfFileInput.click()" [disabled]="timetableLoading">
+                        Importer un PDF
+                    </ion-button>
+                    <ion-button size="small" fill="outline" (click)="openAddSlot()">
+                        Ajouter un créneau
+                    </ion-button>
+                    <ion-button size="small" fill="outline" (click)="toggleTimetableMode()">
+                        Calendrier (examens)
+                    </ion-button>
+                    @if (timetableData?.error) {
+                        <p style="margin-top: 10px; color: var(--ion-color-danger);">{{ timetableData!.error }}</p>
+                    }
+                </div>
+            }
+
+            </div>
+            </div>
+        </div>
+    } @else {
     <ion-refresher slot="fixed" [disabled]="!loaded" (ionRefresh)="doRefresh($event.target)">
         <ion-refresher-content pullingText="{{ 'core.pulltorefresh' | translate }}" />
     </ion-refresher>
@@ -59,5 +406,6 @@
                 <span class="sr-only">{{ 'addon.calendar.newevent' | translate }}</span>
             </ion-fab-button>
         </ion-fab>
+    }
     }
 </ion-content>

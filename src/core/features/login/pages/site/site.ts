@@ -616,6 +616,14 @@ export default class CoreLoginSitePage implements OnInit {
         return CoreSitesFactory.makeUnauthenticatedSite(siteUrl).shouldDisplayInformativeLinks();
     }
 
+    /**
+     * Connect directly using a pasted moodlemobile://token=... URL or raw web service token.
+     */
+    async connectWithToken(): Promise<void> {
+        const defaultUrl = (this.siteForm.value.siteUrl || '').trim() || 'https://moodle-sciences-26.sorbonne-universite.fr';
+        await CoreLoginHelper.promptConnectWithToken(defaultUrl);
+    }
+
 }
 
 /**

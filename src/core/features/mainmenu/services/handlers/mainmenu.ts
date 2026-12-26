@@ -31,9 +31,8 @@ export class CoreMainMenuHomeHandlerService implements CoreMainMenuHandler {
      * @inheritdoc
      */
     async isEnabled(): Promise<boolean> {
-        await CoreMainMenuHomeDelegate.waitForReady();
-
-        return CoreMainMenuHomeDelegate.hasHandlers(true);
+        // Hide Home (Dashboard + Site Home) so the app opens directly on My Courses.
+        return false;
     }
 
     /**

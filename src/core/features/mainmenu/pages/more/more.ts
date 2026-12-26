@@ -156,8 +156,8 @@ export default class CoreMainMenuMorePage implements OnInit, OnDestroy {
     /**
      * Open settings.
      */
-    openSettings(): void {
-        CoreNavigator.navigateToSitePath(CORE_SETTINGS_PAGE_NAME);
+    openSettings(section?: string): void {
+        CoreNavigator.navigateToSitePath(section ? `${CORE_SETTINGS_PAGE_NAME}/${section}` : CORE_SETTINGS_PAGE_NAME);
     }
 
     /**

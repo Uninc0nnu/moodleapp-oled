@@ -193,19 +193,20 @@ export default class CoreCourseContentsPage implements OnInit, OnDestroy, CoreRe
      * @returns Promise resolved when done.
      */
     protected async loadData(refresh?: boolean, sync?: boolean): Promise<void> {
-        // First of all, get the course because the data might have changed.
-        const result = await CorePromiseUtils.ignoreErrors(CoreCourseHelper.getCourse(this.course.id));
-
-        if (result) {
-            if (this.course.id === result.course.id && 'displayname' in this.course && !('displayname' in result.course)) {
-                result.course.displayname = this.course.displayname;
+        const updateCourse = async (): Promise<void> => {
+            const result = await CorePromiseUtils.ignoreErrors(CoreCourseHelper.getCourse(this.course.id));
+            if (result) {
+                if (this.course.id === result.course.id && 'displayname' in this.course && !('displayname' in result.course)) {
+                    result.course.displayname = this.course.displayname;
+                }
+                this.course = result.course;
             }
-            this.course = result.course;
-        }
+        };
 
-        if (sync) {
-            // Try to synchronize the course data.
-            // For now we don't allow manual syncing, so ignore errors.
+        const runSync = async (): Promise<void> => {
+            if (!sync) {
+                return;
+            }
             const result = await CorePromiseUtils.ignoreErrors(CoreCourseSync.syncCourse(
                 this.course.id,
                 this.course.displayname || this.course.fullname,
@@ -213,12 +214,31 @@ export default class CoreCourseContentsPage implements OnInit, OnDestroy, CoreRe
             if (result?.warnings?.length) {
                 CoreAlerts.show({ message: result.warnings[0].message });
             }
+        };
+
+        if (refresh) {
+            await updateCourse();
+            await runSync();
+            try {
+                await Promise.all([
+                    this.loadSections(refresh),
+                    this.loadCourseFormatOptions(),
+                ]);
+            } catch (error) {
+                CoreAlerts.showError(error, { default: Translate.instant('core.course.couldnotloadsectioncontent') });
+            }
+
+            return;
         }
+
+        // Fast path: render cached sections immediately while syncing & refreshing course metadata in parallel.
+        runSync().catch(() => {});
 
         try {
             await Promise.all([
-                this.loadSections(refresh),
+                this.loadSections(false),
                 this.loadCourseFormatOptions(),
+                updateCourse(),
             ]);
         } catch (error) {
             CoreAlerts.showError(error, { default: Translate.instant('core.course.couldnotloadsectioncontent') });

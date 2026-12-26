@@ -83,6 +83,7 @@ export class CoreLoadingComponent implements AsyncDirective, OnDestroy {
     protected mutationObserver: MutationObserver;
 
     protected uniqueId: string;
+    private readonly createdAt = Date.now();
 
     constructor() {
         CoreDirectivesRegistry.register(this.element, this);
@@ -123,11 +124,15 @@ export class CoreLoadingComponent implements AsyncDirective, OnDestroy {
                 // @TODO: Remove this workaround when updating to Angular v21, as the problem should be fixed by then.
                 const container = this.element.querySelector('.core-loading-container');
                 if (container && !container.classList.contains('hide-animation')) {
-                    container.classList.add('hide-animation');
-
-                    setTimeout(() => {
+                    if (Date.now() - this.createdAt < 180) {
                         container.remove();
-                    }, 500);
+                    } else {
+                        container.classList.add('hide-animation');
+
+                        setTimeout(() => {
+                            container.remove();
+                        }, 180);
+                    }
                 }
             } else {
                 this.mutationObserver.disconnect();

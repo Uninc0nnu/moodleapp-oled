@@ -76,6 +76,8 @@ export class CoreSite extends CoreAuthenticatedSite {
     protected tokenPluginFileWorks?: boolean;
     protected tokenPluginFileWorksPromise?: Promise<boolean>;
     protected oauthId?: number;
+    protected hotCache = new Map<string, CoreSiteWSCacheRecord>();
+    protected readonly hotCacheMaxSize = 400;
 
     /**
      * Create a site.
@@ -203,10 +205,37 @@ export class CoreSite extends CoreAuthenticatedSite {
     }
 
     /**
+     * Store an entry in the bounded in-memory LRU hot cache.
+     *
+     * @param entry Cache record.
+     */
+    protected setHotCache(entry: CoreSiteWSCacheRecord): void {
+        if (!entry?.id) {
+            return;
+        }
+        this.hotCache.delete(entry.id);
+        this.hotCache.set(entry.id, entry);
+        if (this.hotCache.size > this.hotCacheMaxSize) {
+            const oldestKey = this.hotCache.keys().next().value;
+            if (oldestKey !== undefined) {
+                this.hotCache.delete(oldestKey);
+            }
+        }
+    }
+
+    /**
      * @inheritdoc
      */
     protected async getCacheEntryById(id: string): Promise<CoreSiteWSCacheRecord> {
-        return this.cacheTable.getOneByPrimaryKey({ id });
+        const cached = this.hotCache.get(id);
+        if (cached) {
+            return cached;
+        }
+
+        const entry = await this.cacheTable.getOneByPrimaryKey({ id });
+        this.setHotCache(entry);
+
+        return entry;
     }
 
     /**
@@ -220,6 +249,7 @@ export class CoreSite extends CoreAuthenticatedSite {
      * @inheritdoc
      */
     protected async storeCacheEntry(entry: CoreSiteWSCacheRecord): Promise<void> {
+        this.setHotCache(entry);
         await this.cacheTable.insert(entry);
     }
 
@@ -229,9 +259,16 @@ export class CoreSite extends CoreAuthenticatedSite {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     protected async deleteFromCache(method: string, data: any, preSets: CoreSiteWSPreSets, allCacheKey?: boolean): Promise<void> {
         if (allCacheKey) {
+            for (const [entryId, entry] of this.hotCache.entries()) {
+                if (entry.key === preSets.cacheKey) {
+                    this.hotCache.delete(entryId);
+                }
+            }
             await this.cacheTable.delete({ key: preSets.cacheKey });
         } else {
-            await this.cacheTable.deleteByPrimaryKey({ id: this.getCacheId(method, data) });
+            const id = this.getCacheId(method, data);
+            this.hotCache.delete(id);
+            await this.cacheTable.deleteByPrimaryKey({ id });
         }
     }
 
@@ -279,6 +316,12 @@ export class CoreSite extends CoreAuthenticatedSite {
             params['componentId'] = componentId;
         }
 
+        for (const [entryId, entry] of this.hotCache.entries()) {
+            if (entry.component === component && (componentId === undefined || entry.componentId === componentId)) {
+                this.hotCache.delete(entryId);
+            }
+        }
+
         await this.cacheTable.delete(params);
     }
 
@@ -321,6 +364,10 @@ export class CoreSite extends CoreAuthenticatedSite {
     async invalidateWsCache(): Promise<void> {
         this.logger.debug(`Invalidate all the cache for site: ${this.id}`);
 
+        for (const entry of this.hotCache.values()) {
+            entry.expirationTime = 0;
+        }
+
         try {
             await this.cacheTable.update({ expirationTime: 0 });
         } finally {
@@ -338,6 +385,12 @@ export class CoreSite extends CoreAuthenticatedSite {
 
         this.logger.debug(`Invalidate cache for key: ${key}`);
 
+        for (const entry of this.hotCache.values()) {
+            if (entry.key === key) {
+                entry.expirationTime = 0;
+            }
+        }
+
         await this.cacheTable.update({ expirationTime: 0 }, { key });
     }
 
@@ -350,6 +403,12 @@ export class CoreSite extends CoreAuthenticatedSite {
         }
 
         this.logger.debug(`Invalidate cache for key starting with: ${key}`);
+
+        for (const entry of this.hotCache.values()) {
+            if (entry.key?.startsWith(key)) {
+                entry.expirationTime = 0;
+            }
+        }
 
         await this.cacheTable.updateWhere({ expirationTime: 0 }, {
             sql: 'key LIKE ?',

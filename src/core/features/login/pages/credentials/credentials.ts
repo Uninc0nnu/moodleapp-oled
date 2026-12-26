@@ -244,7 +244,7 @@ export default class CoreLoginCredentialsPage implements OnInit, OnDestroy {
      * @param e Event.
      * @returns Promise resolved when done.
      */
-    async openBrowserSSO(e?: Event): Promise<void> {
+    async openBrowserSSO(e?: Event, forceExternalBrowser = false): Promise<void> {
         e?.preventDefault();
         e?.stopPropagation();
 
@@ -259,8 +259,14 @@ export default class CoreLoginCredentialsPage implements OnInit, OnDestroy {
             {
                 service: this.siteCheck.service,
                 launchUrl: this.siteCheck.config?.launchurl,
+                forceExternalBrowser,
             },
         );
+    }
+
+    async connectWithToken(): Promise<void> {
+        const defaultUrl = this.siteCheck?.siteUrl || 'https://moodle-sciences-26.sorbonne-universite.fr';
+        await CoreLoginHelper.promptConnectWithToken(defaultUrl);
     }
 
     /**

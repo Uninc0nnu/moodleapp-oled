@@ -5,7 +5,7 @@
         </ion-buttons>
 
         <ion-title>
-            <h1>{{ 'core.more' | translate }}</h1>
+            <h1>{{ 'core.settings.appsettings' | translate }}</h1>
         </ion-title>
 
         <ion-buttons slot="end">
@@ -60,21 +60,29 @@
             </core-dynamic-component>
         }
 
-        @if (showScanQR) {
-            <ion-item button (click)="scanQR()" [detail]="true">
-                <ion-icon name="fas-qrcode" slot="start" aria-hidden="true" />
-                <ion-label>
-                    <p class="item-heading">{{ 'core.scanqr' | translate }}</p>
-                </ion-label>
-            </ion-item>
-        }
+        <ion-item button (click)="openSettings('general')" [attr.aria-label]="'core.settings.general' | translate" [detail]="true">
+            <ion-icon name="fas-wrench" slot="start" aria-hidden="true" />
+            <ion-label>
+                <p class="item-heading">{{ 'core.settings.general' | translate }}</p>
+            </ion-label>
+        </ion-item>
+        <ion-item button (click)="openSettings('spaceusage')" [attr.aria-label]="'core.settings.spaceusage' | translate" [detail]="true">
+            <ion-icon name="fas-list-check" slot="start" aria-hidden="true" />
+            <ion-label>
+                <p class="item-heading">{{ 'core.settings.spaceusage' | translate }}</p>
+            </ion-label>
+        </ion-item>
+        <ion-item button (click)="openSettings('sync')" [attr.aria-label]="'core.settings.synchronization' | translate" [detail]="true">
+            <ion-icon name="fas-rotate" slot="start" aria-hidden="true" />
+            <ion-label>
+                <p class="item-heading">{{ 'core.settings.synchronization' | translate }}</p>
+            </ion-label>
+        </ion-item>
+        <ion-item button (click)="openSettings('about')" [attr.aria-label]="'core.settings.about' | translate" [detail]="true">
+            <ion-icon name="fas-id-card" slot="start" aria-hidden="true" />
+            <ion-label>
+                <p class="item-heading">{{ 'core.settings.about' | translate }}</p>
+            </ion-label>
+        </ion-item>
     </ion-list>
 </ion-content>
-<ion-footer>
-    <ion-item button (click)="openSettings()" [attr.aria-label]="'core.settings.appsettings' | translate" [detail]="true">
-        <ion-icon name="fas-gears" slot="start" aria-hidden="true" />
-        <ion-label>
-            <p class="item-heading">{{ 'core.settings.appsettings' | translate }}</p>
-        </ion-label>
-    </ion-item>
-</ion-footer>

@@ -23,12 +23,15 @@ import { Animation } from '@ionic/core';
  * Changed large title check by collapsible header.
  */
 
-const DURATION = 540;
+const DURATION = 220;
 
 const shadow = <T extends Element>(el: T): ShadowRoot | T => el.shadowRoot || el;
 
 export const moodleTransitionAnimation = (navEl: HTMLElement, opts: TransitionOptions): Animation => {
-    const EASING = 'cubic-bezier(0.32,0.72,0,1)';
+    const rawDuration = navEl.ownerDocument.documentElement.dataset['oledAnimDuration'];
+    const parsedDuration = rawDuration !== undefined ? Number(rawDuration) : NaN;
+    const effectiveDuration = Number.isFinite(parsedDuration) ? parsedDuration : DURATION;
+    const EASING = navEl.ownerDocument.documentElement.dataset['oledAnimEasing'] || 'cubic-bezier(0.32,0.72,0,1)';
     const OPACITY = 'opacity';
     const TRANSFORM = 'transform';
     const CENTER = '0%';
@@ -51,7 +54,7 @@ export const moodleTransitionAnimation = (navEl: HTMLElement, opts: TransitionOp
 
     rootAnimation
         .addElement(enteringEl)
-        .duration(opts.duration || DURATION)
+        .duration(opts.duration ?? effectiveDuration)
         .easing(opts.easing || EASING)
         .fill('both')
         .beforeRemoveClass('ion-page-invisible');

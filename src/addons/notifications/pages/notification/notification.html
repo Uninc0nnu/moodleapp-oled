@@ -80,17 +80,15 @@
                             [contextInstanceId]="0" />
                     </ion-label>
                 </ion-item>
-            </div>
-        }
 
-        @if (loaded && actions && actions.length > 0) {
-            <div collapsible-footer appearOnBottom slot="fixed">
-                <div class="list-item-limited-width adaptable-buttons-row">
-                    <ion-button expand="block" (click)="action.action(action.sites[0])" *ngFor="let action of actions">
-                        <ion-icon slot="start" name="{{action.icon}}" aria-hidden="true" />
-                        {{ action.message | translate }}
-                    </ion-button>
-                </div>
+                @if (loaded && actions && actions.length > 0) {
+                    <div class="ion-padding adaptable-buttons-row">
+                        <ion-button expand="block" (click)="action.action(action.sites[0])" *ngFor="let action of actions">
+                            <ion-icon slot="start" name="{{action.icon}}" aria-hidden="true" />
+                            {{ action.message | translate }}
+                        </ion-button>
+                    </div>
+                }
             </div>
         }
     </core-loading>

@@ -1,92 +1,700 @@
 <ion-header>
     <ion-toolbar>
         <ion-buttons slot="start">
-            <ion-back-button [text]="'core.back' | translate" />
+            @if (activeCategory) {
+                <ion-button fill="clear" (click)="closeCategory()" [attr.aria-label]="'core.back' | translate">
+                    <ion-icon slot="icon-only" name="arrow-back-outline" aria-hidden="true" />
+                </ion-button>
+            } @else {
+                <ion-back-button [text]="'core.back' | translate" />
+            }
         </ion-buttons>
 
         <ion-title>
-            <h1>{{ 'core.settings.general' | translate }}</h1>
+            <h1>{{ activeCategoryTitle() }}</h1>
         </ion-title>
     </ion-toolbar>
 </ion-header>
 <ion-content>
-    <ion-list class="list-item-limited-width">
-        <ion-item class="ion-text-wrap">
-            <ion-select [(ngModel)]="selectedLanguage" (ionChange)="languageChanged($event)" interface="action-sheet"
-                [cancelText]="'core.cancel' | translate" [interfaceOptions]="{header: 'core.settings.language' | translate}">
-                <div slot="label" class="item-heading ion-text-wrap">{{ 'core.settings.language' | translate }}</div>
-                <ion-select-option *ngFor="let entry of languages" [value]="entry.code">{{ entry.name }}</ion-select-option>
-            </ion-select>
-        </ion-item>
-        <ion-item class="ion-text-wrap core-settings-general-font-size item-interactive" lines="none">
-            <ion-label>
-                <p class="item-heading ion-text-wrap">{{ 'core.settings.fontsize' | translate }}</p>
-            </ion-label>
-            <ion-segment [(ngModel)]="selectedZoomLevel" color="primary">
-                <ion-segment-button *ngFor=" let zoomLevel of zoomLevels" [value]="zoomLevel.value"
-                    [style.font-size.px]="zoomLevel.style" (click)="zoomLevelChanged($event, zoomLevel.value)">
-                    <ion-label>
-                        {{ 'core.settings.fontsizecharacter' | translate }}
-                        <!-- Empty element styled with the largest font size, so all buttons share a common baseline. -->
-                        <span [style.font-size.px]="zoomLevels[zoomLevels.length - 1].style"></span>
-                    </ion-label>
-                </ion-segment-button>
-            </ion-segment>
-        </ion-item>
-        <ion-item>
-            <ion-toggle [(ngModel)]="pinchToZoom" (ionChange)="pinchToZoomChanged($event)">
-                <p class="item-heading ion-text-wrap">{{ 'core.settings.enablepinchtozoom' | translate }}</p>
-            </ion-toggle>
-        </ion-item>
-        @if (colorSchemes.length > 0) {
-            <ion-item class="ion-text-wrap core-settings-general-color-scheme">
-                <ion-select [(ngModel)]="selectedScheme" (ionChange)="colorSchemeChanged($event)" interface="action-sheet"
-                    [cancelText]="'core.cancel' | translate" [disabled]="colorSchemeDisabled"
-                    [interfaceOptions]="{header: 'core.settings.colorscheme' | translate}">
-                    <div slot="label">
-                        <p class="item-heading ion-text-wrap">{{ 'core.settings.colorscheme' | translate }}</p>
-                        @if (colorSchemeDisabled) {
-                            <p class="text-danger">{{ 'core.settings.forcedsetting' | translate }}</p>
-                        }
-                    </div>
-                    <ion-select-option *ngFor="let scheme of colorSchemes" [value]="scheme">
-                        {{ 'core.settings.colorscheme-' + scheme | translate }}</ion-select-option>
-                </ion-select>
+    <ion-list class="list-item-limited-width" [class.oled-cat-enter]="activeCategory !== null"
+        [class.oled-cat-root]="activeCategory === null">
+        @if (!activeCategory) {
+            <ion-item button [detail]="true" (click)="openCategory('appearance')">
+                <ion-icon name="fas-palette" slot="start" aria-hidden="true" />
+                <ion-label>
+                    <p class="item-heading">Apparence</p>
+                    <p>Presets, thème auto, teintes sombres, polices, cartes & EDT</p>
+                </ion-label>
             </ion-item>
-            @if (selectedScheme === 'system' && isAndroid) {
-                <ion-item lines="none">
-                    <ion-label class="ion-text-wrap">
-                        <p class="ion-text-wrap">{{ 'core.settings.colorscheme-system-notice' | translate }}</p>
+            <ion-item button [detail]="true" (click)="openCategory('navigation')">
+                <ion-icon name="fas-compass" slot="start" aria-hidden="true" />
+                <ion-label>
+                    <p class="item-heading">Navigation & Interface</p>
+                    <p>Dock complet, en-tête, gestes, animations & taux de rafraîchissement</p>
+                </ion-label>
+            </ion-item>
+            @if (!isDesktop) {
+                <ion-item button [detail]="true" (click)="openCategory('widget')">
+                    <ion-icon name="fas-table-cells-large" slot="start" aria-hidden="true" />
+                    <ion-label>
+                        <p class="item-heading">Widget & Rappels</p>
+                        <p>3 widgets Android personnalisables & vibrations des rappels</p>
                     </ion-label>
                 </ion-item>
             }
-        }
-        <core-dynamic-component [component]="editorSettingsComponentClass" />
-        @if (displayIframeHelp) {
-            <ion-item lines="none">
+            <ion-item button [detail]="true" (click)="openCategory('backup')">
+                <ion-icon name="fas-floppy-disk" slot="start" aria-hidden="true" />
                 <ion-label>
-                    <p class="item-heading ion-text-wrap">{{ 'core.settings.ioscookies' | translate }}</p>
-                    <p class="ion-text-wrap">{{ 'core.settings.ioscookiesdescription' | translate }}</p>
-                    <ion-button expand="block" (click)="openNativeSettings($event)">
-                        {{ 'core.opensettings' | translate }}
-                    </ion-button>
+                    <p class="item-heading">Sauvegarde & Données</p>
+                    <p>Export/Import JSON{{ isDesktop ? ', dossier & téléchargement par UE' : '' }}</p>
+                </ion-label>
+            </ion-item>
+            <ion-item button [detail]="true" (click)="openCategory('advanced')">
+                <ion-icon name="fas-sliders" slot="start" aria-hidden="true" />
+                <ion-label>
+                    <p class="item-heading">Avancé</p>
+                    <p>Langue, éditeur, débogage, statistiques</p>
                 </ion-label>
             </ion-item>
         }
-        <ion-item>
-            <ion-toggle [(ngModel)]="debugDisplay" (ionChange)="debugDisplayChanged($event)">
-                <p class="item-heading ion-text-wrap">{{ 'core.settings.debugdisplay' | translate }}</p>
-                <p class="ion-text-wrap">{{ 'core.settings.debugdisplaydescription' | translate }}</p>
-            </ion-toggle>
-        </ion-item>
-        @if (analyticsSettingVisible()) {
+
+        @if (activeCategory === 'appearance') {
+            <ion-item class="ion-text-wrap" lines="full">
+                <ion-label>
+                    <p class="item-heading ion-text-wrap">Packs de thèmes (1 clic)</p>
+                    <div class="oled-preset-grid">
+                        @for (preset of themePresets; track preset.id) {
+                            <button type="button" class="oled-preset-btn" (click)="applyThemePreset(preset.id)">
+                                <span class="oled-preset-swatch" [style.background]="preset.swatch"></span>
+                                <span>{{ preset.name }}</span>
+                            </button>
+                        }
+                    </div>
+                </ion-label>
+            </ion-item>
+            @if (colorSchemes.length > 0) {
+                <ion-item class="ion-text-wrap core-settings-general-color-scheme">
+                    <ion-select [(ngModel)]="selectedScheme" (ionChange)="colorSchemeChanged($event)" interface="action-sheet"
+                        [cancelText]="'core.cancel' | translate" [disabled]="colorSchemeDisabled"
+                        [interfaceOptions]="{header: 'core.settings.colorscheme' | translate}">
+                        <div slot="label">
+                            <p class="item-heading ion-text-wrap">{{ 'core.settings.colorscheme' | translate }}</p>
+                            @if (colorSchemeDisabled) {
+                                <p class="text-danger">{{ 'core.settings.forcedsetting' | translate }}</p>
+                            }
+                        </div>
+                        <ion-select-option *ngFor="let scheme of colorSchemes" [value]="scheme">
+                            {{ 'core.settings.colorscheme-' + scheme | translate }}</ion-select-option>
+                    </ion-select>
+                </ion-item>
+                @if (selectedScheme === 'system' && isAndroid) {
+                    <ion-item lines="none">
+                        <ion-label class="ion-text-wrap">
+                            <p class="ion-text-wrap">{{ 'core.settings.colorscheme-system-notice' | translate }}</p>
+                        </ion-label>
+                    </ion-item>
+                }
+            }
             <ion-item>
-                <ion-label>
-                    <p class="item-heading ion-text-wrap">{{ 'core.settings.enableanalytics' | translate }}</p>
-                    <p class="ion-text-wrap">{{ 'core.settings.enableanalyticsdescription' | translate }}</p>
-                </ion-label>
-                <ion-toggle [(ngModel)]="analyticsEnabled" (ionChange)="analyticsEnabledChanged($event)" slot="end" />
+                <ion-toggle [(ngModel)]="autoThemeSchedule" (ionChange)="autoThemeScheduleChanged()">
+                    <p class="item-heading ion-text-wrap">Ciel dynamique selon l'heure</p>
+                    <p class="ion-text-wrap">{{ skyScheduleSummary() }}</p>
+                </ion-toggle>
             </ion-item>
+            @if (autoThemeSchedule) {
+                <ion-item>
+                    <ion-toggle [(ngModel)]="autoThemeUseSolar" (ionChange)="autoThemeUseSolarChanged()">
+                        <p class="item-heading ion-text-wrap">Horaires solaires météo (Open-Meteo)</p>
+                        <p class="ion-text-wrap">Lever et coucher du soleil exacts selon ta ville</p>
+                    </ion-toggle>
+                </ion-item>
+                @if (autoThemeUseSolar) {
+                    <ion-item class="ion-text-wrap">
+                        <ion-label>
+                            <div class="oled-solar-card">
+                                <div class="oled-row-between">
+                                    <span class="oled-solar-city">{{ solarInfo?.city || solarCity }}</span>
+                                    @if (solarInfo && solarInfo.tempC !== undefined) {
+                                        <span class="oled-solar-weather">
+                                            {{ solarInfo.tempC }}°C@if (solarInfo.weatherLabel) { · {{ solarInfo.weatherLabel }} }
+                                        </span>
+                                    }
+                                </div>
+                                @if (solarLoading) {
+                                    <p class="oled-solar-times">Synchronisation Open-Meteo…</p>
+                                } @else if (solarInfo) {
+                                    <p class="oled-solar-times">
+                                        Lever : <strong>{{ formatSolarTime(solarInfo.sunriseMin) }}</strong> ·
+                                        Coucher : <strong>{{ formatSolarTime(solarInfo.sunsetMin) }}</strong>
+                                    </p>
+                                } @else {
+                                    <p class="oled-solar-times">Horaires en attente de synchronisation</p>
+                                }
+                                @if (solarError) {
+                                    <p class="oled-solar-error">{{ solarError }}</p>
+                                }
+                                <div class="oled-row-inline">
+                                    <input type="text" class="oled-solar-input" [(ngModel)]="solarCityInput"
+                                        placeholder="Ville (ex : Paris, Lyon…)"
+                                        (keyup.enter)="applySolarCity()"
+                                        aria-label="Ville pour la météo solaire" />
+                                    <ion-button size="small" fill="solid" [disabled]="solarLoading" (click)="applySolarCity()">OK</ion-button>
+                                    <ion-button size="small" fill="outline" [disabled]="solarLoading" (click)="refreshSolarNow()">Actualiser</ion-button>
+                                </div>
+                            </div>
+                        </ion-label>
+                    </ion-item>
+                } @else {
+                    <ion-item class="ion-text-wrap">
+                        <ion-select [(ngModel)]="autoThemeLightStart" (ionChange)="autoThemeScheduleChanged()" interface="action-sheet"
+                            [cancelText]="'core.cancel' | translate" [interfaceOptions]="{header: 'Lever du jour (aube)'}">
+                            <div slot="label" class="item-heading ion-text-wrap">Lever du jour (aube)</div>
+                            @for (h of scheduleHours; track h) {
+                                <ion-select-option [value]="h">{{ h }}h00</ion-select-option>
+                            }
+                        </ion-select>
+                    </ion-item>
+                    <ion-item class="ion-text-wrap">
+                        <ion-select [(ngModel)]="autoThemeDarkStart" (ionChange)="autoThemeScheduleChanged()" interface="action-sheet"
+                            [cancelText]="'core.cancel' | translate" [interfaceOptions]="{header: 'Coucher du soleil (crépuscule)'}">
+                            <div slot="label" class="item-heading ion-text-wrap">Coucher du soleil (crépuscule)</div>
+                            @for (h of scheduleHours; track h) {
+                                <ion-select-option [value]="h">{{ h }}h00</ion-select-option>
+                            }
+                        </ion-select>
+                    </ion-item>
+                }
+                <ion-item class="ion-text-wrap">
+                    <ion-label>
+                        <div class="oled-row-between">
+                            <p class="item-heading ion-text-wrap">Aperçu 24h en direct</p>
+                            @if (skyPreviewMinutes !== null) {
+                                <ion-button fill="clear" size="small" (click)="resetSkyPreview()">Heure réelle</ion-button>
+                            }
+                        </div>
+                        <p class="ion-text-wrap">{{ skyPreviewTimeLabel() }} · {{ skyPreviewPhaseLabel() }}</p>
+                        <div class="oled-sky-slider-wrap">
+                            <div class="oled-sky-gradient-bar" [style.background]="skyGradientBarCss"></div>
+                            <input type="range" class="oled-sky-range" min="0" max="1439" step="5"
+                                [value]="skyPreviewSliderValue()"
+                                (input)="onSkyPreviewInput($any($event.target).value)"
+                                (change)="onSkyPreviewCommit($any($event.target).value)"
+                                aria-label="Aperçu de l'heure du ciel" />
+                            <div class="oled-sky-ticks">
+                                <span>0h</span><span>6h</span><span>12h</span><span>18h</span><span>24h</span>
+                            </div>
+                        </div>
+                    </ion-label>
+                </ion-item>
+            }
+            <ion-item class="ion-text-wrap">
+                <ion-select [(ngModel)]="darkSurface" (ionChange)="darkSurfaceChanged()" interface="action-sheet"
+                    [cancelText]="'core.cancel' | translate" [interfaceOptions]="{header: 'Teinte de fond sombre'}">
+                    <div slot="label" class="item-heading ion-text-wrap">Teinte de fond sombre</div>
+                    <ion-select-option value="oled">Noir profond (OLED)</ion-select-option>
+                    <ion-select-option value="carbon">Gris carbone</ion-select-option>
+                    <ion-select-option value="midnight">Bleu nuit</ion-select-option>
+                    <ion-select-option value="forest">Vert forêt</ion-select-option>
+                </ion-select>
+            </ion-item>
+            <ion-item class="ion-text-wrap" lines="full">
+                <ion-label>
+                    <p class="item-heading ion-text-wrap">Couleur d'accent (OLED)</p>
+                    <div style="display: flex; flex-wrap: wrap; gap: 12px; padding: 6px; margin-top: 6px;">
+                        @for (accent of accentColors; track accent.id) {
+                            <button type="button" (click)="accentColorChanged(accent.id)" [attr.aria-label]="accent.name"
+                                [title]="accent.name"
+                                [style.background]="accent.hex"
+                                [style.outline]="selectedAccentColor === accent.id ? '3px solid var(--ion-text-color)' : 'none'"
+                                [style.outline-offset]="'2px'"
+                                style="width: 32px; height: 32px; border-radius: 50%; border: 1px solid rgba(255,255,255,0.25); cursor: pointer;">
+                            </button>
+                        }
+                        <label class="oled-color-circle" title="Couleur personnalisée"
+                            [style.background]="customAccentHex"
+                            [style.outline]="selectedAccentColor === 'custom' ? '3px solid var(--ion-text-color)' : 'none'"
+                            [style.outline-offset]="'2px'">
+                            <input type="color" [value]="customAccentHex" (input)="customAccentColorChanged($any($event.target).value)"
+                                aria-label="Couleur d'accent personnalisée" />
+                        </label>
+                    </div>
+                </ion-label>
+            </ion-item>
+            @if (!isDesktop) {
+                <ion-item class="ion-text-wrap">
+                    <ion-select [(ngModel)]="statusBarTheme" (ionChange)="statusBarThemeChanged()" interface="action-sheet"
+                        [cancelText]="'core.cancel' | translate" [interfaceOptions]="{header: 'Barre d\'état Android'}">
+                        <div slot="label" class="item-heading ion-text-wrap">Barre d'état Android</div>
+                        <ion-select-option value="match">Assortie à l'en-tête</ion-select-option>
+                        <ion-select-option value="oled">Noir OLED / Blanc</ion-select-option>
+                        <ion-select-option value="accent">Teintée avec l'accent</ion-select-option>
+                        <ion-select-option value="tab">Selon l'onglet ouvert</ion-select-option>
+                    </ion-select>
+                </ion-item>
+            }
+            <ion-item class="ion-text-wrap">
+                <ion-select [(ngModel)]="fontChoice" (ionChange)="fontChoiceChanged()" interface="action-sheet"
+                    [cancelText]="'core.cancel' | translate" [interfaceOptions]="{header: 'Police de l\'application'}">
+                    <div slot="label" class="item-heading ion-text-wrap">Police de l'application</div>
+                    <ion-select-option value="app">Police de base (Moodle)</ion-select-option>
+                    <ion-select-option value="system">Police du système</ion-select-option>
+                    <ion-select-option value="inter">Inter</ion-select-option>
+                    <ion-select-option value="jetbrains">JetBrains Mono</ion-select-option>
+                    <ion-select-option value="opendyslexic">OpenDyslexic</ion-select-option>
+                    <ion-select-option value="serif">Serif (lecture)</ion-select-option>
+                </ion-select>
+            </ion-item>
+            <ion-item class="ion-text-wrap core-settings-general-font-size item-interactive" lines="none">
+                <ion-label>
+                    <p class="item-heading ion-text-wrap">{{ 'core.settings.fontsize' | translate }}</p>
+                </ion-label>
+                <ion-segment [(ngModel)]="selectedZoomLevel" color="primary">
+                    <ion-segment-button *ngFor=" let zoomLevel of zoomLevels" [value]="zoomLevel.value"
+                        [style.font-size.px]="zoomLevel.style" (click)="zoomLevelChanged($event, zoomLevel.value)">
+                        <ion-label>
+                            {{ 'core.settings.fontsizecharacter' | translate }}
+                            <span [style.font-size.px]="zoomLevels[zoomLevels.length - 1].style"></span>
+                        </ion-label>
+                    </ion-segment-button>
+                </ion-segment>
+            </ion-item>
+            <ion-item class="ion-text-wrap">
+                <ion-select [(ngModel)]="lineHeight" (ionChange)="lineHeightChanged()" interface="action-sheet"
+                    [cancelText]="'core.cancel' | translate" [interfaceOptions]="{header: 'Interligne'}">
+                    <div slot="label" class="item-heading ion-text-wrap">Interligne</div>
+                    <ion-select-option value="compact">Compact (1.25)</ion-select-option>
+                    <ion-select-option value="normal">Normal (1.45)</ion-select-option>
+                    <ion-select-option value="relaxed">Aéré (1.7)</ion-select-option>
+                </ion-select>
+            </ion-item>
+            <ion-item class="ion-text-wrap">
+                <ion-select [(ngModel)]="letterSpacing" (ionChange)="letterSpacingChanged()" interface="action-sheet"
+                    [cancelText]="'core.cancel' | translate" [interfaceOptions]="{header: 'Espacement des lettres'}">
+                    <div slot="label" class="item-heading ion-text-wrap">Espacement des lettres</div>
+                    <ion-select-option value="tight">Serré</ion-select-option>
+                    <ion-select-option value="normal">Normal</ion-select-option>
+                    <ion-select-option value="wide">Large</ion-select-option>
+                </ion-select>
+            </ion-item>
+            @if (!isDesktop) {
+                <ion-item class="ion-text-wrap">
+                    <ion-select [(ngModel)]="cardRadius" (ionChange)="cardRadiusChanged()" interface="action-sheet"
+                        [cancelText]="'core.cancel' | translate" [interfaceOptions]="{header: 'Arrondi des cartes et boutons'}">
+                        <div slot="label" class="item-heading ion-text-wrap">Arrondi des cartes et boutons</div>
+                        <ion-select-option value="small">Discret (8px)</ion-select-option>
+                        <ion-select-option value="normal">Normal (14px)</ion-select-option>
+                        <ion-select-option value="large">Très arrondi (20px)</ion-select-option>
+                    </ion-select>
+                </ion-item>
+            }
+            <ion-item class="ion-text-wrap">
+                <ion-select [(ngModel)]="cardBorder" (ionChange)="cardBorderChanged()" interface="action-sheet"
+                    [cancelText]="'core.cancel' | translate" [interfaceOptions]="{header: 'Bordures des cartes'}">
+                    <div slot="label" class="item-heading ion-text-wrap">Bordures des cartes</div>
+                    <ion-select-option value="none">Invisibles</ion-select-option>
+                    <ion-select-option value="subtle">Discrètes</ion-select-option>
+                    <ion-select-option value="strong">Marquées</ion-select-option>
+                    <ion-select-option value="accent">Contour accent</ion-select-option>
+                </ion-select>
+            </ion-item>
+            <ion-item class="ion-text-wrap">
+                <ion-select [(ngModel)]="courseCardStyle" (ionChange)="courseCardStyleChanged()" interface="action-sheet"
+                    [cancelText]="'core.cancel' | translate" [interfaceOptions]="{header: 'Style des cartes de cours'}">
+                    <div slot="label" class="item-heading ion-text-wrap">Style des cartes de cours</div>
+                    <ion-select-option value="flat">Plat OLED</ion-select-option>
+                    <ion-select-option value="bordered">Bordure fine</ion-select-option>
+                    <ion-select-option value="elevated">Surface surélevée</ion-select-option>
+                    <ion-select-option value="accent-bar">Bandeau d'accent latéral</ion-select-option>
+                </ion-select>
+            </ion-item>
+            <ion-item class="ion-text-wrap">
+                <ion-select [(ngModel)]="density" (ionChange)="densityChanged()" interface="action-sheet"
+                    [cancelText]="'core.cancel' | translate" [interfaceOptions]="{header: 'Densité d\'affichage'}">
+                    <div slot="label" class="item-heading ion-text-wrap">Densité d'affichage</div>
+                    <ion-select-option value="compact">Compact</ion-select-option>
+                    <ion-select-option value="normal">Normal</ion-select-option>
+                    <ion-select-option value="comfortable">Aéré</ion-select-option>
+                </ion-select>
+            </ion-item>
+            @if (!isDesktop) {
+                <ion-item class="ion-text-wrap">
+                    <ion-select [(ngModel)]="blurIntensity" (ionChange)="blurIntensityChanged()" interface="action-sheet"
+                        [cancelText]="'core.cancel' | translate" [interfaceOptions]="{header: 'Intensité du flou (dock & en-tête)'}">
+                        <div slot="label" class="item-heading ion-text-wrap">Intensité du flou</div>
+                        <ion-select-option value="light">Léger</ion-select-option>
+                        <ion-select-option value="medium">Moyen</ion-select-option>
+                        <ion-select-option value="strong">Fort</ion-select-option>
+                    </ion-select>
+                </ion-item>
+            }
+            <ion-item>
+                <ion-toggle [(ngModel)]="showCategoryBadges" (ionChange)="showCategoryBadgesChanged()">
+                    <p class="item-heading ion-text-wrap">Afficher les badges de catégorie</p>
+                </ion-toggle>
+            </ion-item>
+            <ion-item class="ion-text-wrap" lines="full">
+                <ion-label>
+                    <div class="oled-row-between">
+                        <p class="item-heading ion-text-wrap">Couleurs par type de créneau (EDT)</p>
+                        <ion-button fill="clear" size="small" (click)="resetSlotTypeColors()">Réinitialiser</ion-button>
+                    </div>
+                    <div class="oled-slot-colors-grid">
+                        @for (st of slotTypeEntries; track st.key) {
+                            <label class="oled-slot-color-chip">
+                                <span class="oled-color-circle oled-color-circle-sm"
+                                    [style.background]="slotTypeColors[st.key] || st.defaultHex">
+                                    <input type="color" [value]="slotTypeColors[st.key] || st.defaultHex"
+                                        (input)="slotTypeColorChanged(st.key, $any($event.target).value)" />
+                                </span>
+                                <span>{{ st.label }}</span>
+                            </label>
+                        }
+                    </div>
+                </ion-label>
+            </ion-item>
+        }
+
+        @if (activeCategory === 'navigation') {
+            <ion-item class="ion-text-wrap">
+                <ion-select [(ngModel)]="startTab" (ionChange)="startTabChanged()" interface="action-sheet"
+                    [cancelText]="'core.cancel' | translate" [interfaceOptions]="{header: 'Onglet au démarrage'}">
+                    <div slot="label" class="item-heading ion-text-wrap">Onglet au démarrage</div>
+                    <ion-select-option value="courses">Mes cours</ion-select-option>
+                    <ion-select-option value="calendar">Calendrier</ion-select-option>
+                    <ion-select-option value="messages">Messages</ion-select-option>
+                </ion-select>
+            </ion-item>
+            @if (!isDesktop) {
+                <ion-item class="ion-text-wrap">
+                    <ion-select [(ngModel)]="dockStyle" (ionChange)="dockStyleChanged()" interface="action-sheet"
+                        [cancelText]="'core.cancel' | translate" [interfaceOptions]="{header: 'Style du dock'}">
+                        <div slot="label" class="item-heading ion-text-wrap">Style du dock</div>
+                        <ion-select-option value="glass">Verre flouté</ion-select-option>
+                        <ion-select-option value="oled">Noir OLED opaque</ion-select-option>
+                        <ion-select-option value="classic">Barre classique</ion-select-option>
+                    </ion-select>
+                </ion-item>
+                <ion-item class="ion-text-wrap">
+                    <ion-select [(ngModel)]="dockSize" (ionChange)="dockSizeChanged()" interface="action-sheet"
+                        [cancelText]="'core.cancel' | translate" [interfaceOptions]="{header: 'Taille du dock'}">
+                        <div slot="label" class="item-heading ion-text-wrap">Largeur & hauteur du dock</div>
+                        <ion-select-option value="compact">Compact</ion-select-option>
+                        <ion-select-option value="normal">Normal</ion-select-option>
+                        <ion-select-option value="wide">Large (pleine largeur)</ion-select-option>
+                    </ion-select>
+                </ion-item>
+                <ion-item class="ion-text-wrap">
+                    <ion-select [(ngModel)]="dockBottomOffset" (ionChange)="dockBottomOffsetChanged()" interface="action-sheet"
+                        [cancelText]="'core.cancel' | translate" [interfaceOptions]="{header: 'Position verticale du dock'}">
+                        <div slot="label" class="item-heading ion-text-wrap">Position verticale du dock</div>
+                        <ion-select-option value="low">Bas (collé)</ion-select-option>
+                        <ion-select-option value="normal">Normal</ion-select-option>
+                        <ion-select-option value="high">Surélevé</ion-select-option>
+                    </ion-select>
+                </ion-item>
+                <ion-item class="ion-text-wrap">
+                    <ion-select [(ngModel)]="dockIndicatorStyle" (ionChange)="dockIndicatorStyleChanged()" interface="action-sheet"
+                        [cancelText]="'core.cancel' | translate" [interfaceOptions]="{header: 'Indicateur actif du dock'}">
+                        <div slot="label" class="item-heading ion-text-wrap">Indicateur actif du dock</div>
+                        <ion-select-option value="pill">Pilule pleine</ion-select-option>
+                        <ion-select-option value="ring">Anneau / contour</ion-select-option>
+                        <ion-select-option value="dot">Point lumineux</ion-select-option>
+                        <ion-select-option value="icon-only">Icône seule</ion-select-option>
+                    </ion-select>
+                </ion-item>
+                <ion-item class="ion-text-wrap">
+                    <ion-select [(ngModel)]="dockPillTint" (ionChange)="dockPillTintChanged()" interface="action-sheet"
+                        [cancelText]="'core.cancel' | translate" [interfaceOptions]="{header: 'Couleur de la pilule du dock'}">
+                        <div slot="label" class="item-heading ion-text-wrap">Couleur de la pilule</div>
+                        <ion-select-option value="neutral">Neutre givrée</ion-select-option>
+                        <ion-select-option value="accent">Teintée avec l'accent</ion-select-option>
+                    </ion-select>
+                </ion-item>
+                <ion-item>
+                    <ion-toggle [(ngModel)]="dockShowLabels" (ionChange)="dockShowLabelsChanged()">
+                        <p class="item-heading ion-text-wrap">Afficher les libellés sous les icônes</p>
+                    </ion-toggle>
+                </ion-item>
+                <ion-item class="ion-text-wrap">
+                    <ion-select [(ngModel)]="dockBadgeStyle" (ionChange)="dockBadgeStyleChanged()" interface="action-sheet"
+                        [cancelText]="'core.cancel' | translate" [interfaceOptions]="{header: 'Style des badges du dock'}">
+                        <div slot="label" class="item-heading ion-text-wrap">Style des badges de notifications</div>
+                        <ion-select-option value="count">Chiffre complet</ion-select-option>
+                        <ion-select-option value="dot">Point discret</ion-select-option>
+                        <ion-select-option value="hidden">Masqués</ion-select-option>
+                    </ion-select>
+                </ion-item>
+                <ion-item>
+                    <ion-toggle [(ngModel)]="dockDoubleTapEnabled" (ionChange)="dockDoubleTapChanged()">
+                        <p class="item-heading ion-text-wrap">Raccourci « Double-tap » sur les onglets</p>
+                        <p class="ion-text-wrap">Mes cours → recherche · Calendrier → aujourd'hui</p>
+                    </ion-toggle>
+                </ion-item>
+                <ion-item>
+                    <ion-toggle [(ngModel)]="dockAutoHide" (ionChange)="dockAutoHideChanged()">
+                        <p class="item-heading ion-text-wrap">Masquer le dock au défilement</p>
+                    </ion-toggle>
+                </ion-item>
+                <ion-item>
+                    <ion-toggle [(ngModel)]="headerAutoHide" (ionChange)="headerAutoHideChanged()">
+                        <p class="item-heading ion-text-wrap">Masquer l'en-tête au défilement</p>
+                    </ion-toggle>
+                </ion-item>
+            }
+            <ion-item class="ion-text-wrap" lines="full">
+                <ion-label>
+                    <p class="item-heading ion-text-wrap">Ordre & visibilité des onglets du dock</p>
+                    <div class="oled-dock-order-list">
+                        @for (page of dockTabOrder; track page; let idx = $index) {
+                            <div class="oled-dock-order-row">
+                                <span class="oled-dock-order-label">{{ dockTabLabel(page) }}</span>
+                                <div class="oled-dock-order-actions">
+                                    <button type="button" (click)="moveDockTab(idx, -1)" [disabled]="idx === 0" aria-label="Monter">↑</button>
+                                    <button type="button" (click)="moveDockTab(idx, 1)" [disabled]="idx === dockTabOrder.length - 1" aria-label="Descendre">↓</button>
+                                    <ion-toggle [checked]="!isDockTabHidden(page)" (ionChange)="toggleDockTabHidden(page)"></ion-toggle>
+                                </div>
+                            </div>
+                        }
+                    </div>
+                </ion-label>
+            </ion-item>
+            <ion-item class="ion-text-wrap">
+                <ion-select [(ngModel)]="headerTitleStyle" (ionChange)="headerTitleStyleChanged()" interface="action-sheet"
+                    [cancelText]="'core.cancel' | translate" [interfaceOptions]="{header: 'Style du titre de page'}">
+                    <div slot="label" class="item-heading ion-text-wrap">Style du titre de page</div>
+                    <ion-select-option value="left">Aligné à gauche (Android)</ion-select-option>
+                    <ion-select-option value="center">Centré (iOS)</ion-select-option>
+                    <ion-select-option value="large">Grand titre marqué</ion-select-option>
+                </ion-select>
+            </ion-item>
+            <ion-item>
+                <ion-toggle [(ngModel)]="showHeaderAvatar" (ionChange)="showHeaderAvatarChanged()">
+                    <p class="item-heading ion-text-wrap">Afficher l'avatar en haut à droite</p>
+                </ion-toggle>
+            </ion-item>
+            <ion-item>
+                <ion-toggle [(ngModel)]="swipeTabs" (ionChange)="swipeTabsChanged()">
+                    <p class="item-heading ion-text-wrap">Changement d'onglet par swipe</p>
+                </ion-toggle>
+            </ion-item>
+            @if (!isDesktop) {
+                <ion-item>
+                    <ion-toggle [(ngModel)]="timetableSwipeHide" (ionChange)="timetableSwipeHideChanged()">
+                        <p class="item-heading ion-text-wrap">Swipe sur un créneau d'EDT pour masquer/annuler</p>
+                    </ion-toggle>
+                </ion-item>
+            }
+            <ion-item>
+                <ion-toggle [(ngModel)]="scrollToTopButton" (ionChange)="scrollToTopButtonChanged()">
+                    <p class="item-heading ion-text-wrap">Bouton « Retour en haut » flottant</p>
+                </ion-toggle>
+            </ion-item>
+            @if (scrollToTopButton) {
+                <ion-item class="ion-text-wrap">
+                    <ion-select [(ngModel)]="scrollToTopSide" (ionChange)="scrollToTopSideChanged()" interface="action-sheet"
+                        [cancelText]="'core.cancel' | translate" [interfaceOptions]="{header: 'Position du bouton Retour en haut'}">
+                        <div slot="label" class="item-heading ion-text-wrap">Côté du bouton « Retour en haut »</div>
+                        <ion-select-option value="left">Gauche</ion-select-option>
+                        <ion-select-option value="right">Droite</ion-select-option>
+                    </ion-select>
+                </ion-item>
+            }
+            <ion-item class="ion-text-wrap">
+                <ion-select [(ngModel)]="animationSpeed" (ionChange)="animationSpeedChanged()" interface="action-sheet"
+                    [cancelText]="'core.cancel' | translate" [interfaceOptions]="{header: 'Vitesse des animations'}">
+                    <div slot="label" class="item-heading ion-text-wrap">Vitesse des animations</div>
+                    <ion-select-option value="instant">Instantané (0 ms)</ion-select-option>
+                    <ion-select-option value="fast">Rapide (140 ms)</ion-select-option>
+                    <ion-select-option value="normal">Normal (220 ms)</ion-select-option>
+                    <ion-select-option value="smooth">Fluide (340 ms)</ion-select-option>
+                </ion-select>
+            </ion-item>
+            <ion-item>
+                <ion-toggle [(ngModel)]="animationsAdaptRefreshRate" (ionChange)="animationsAdaptRefreshRateChanged()">
+                    <p class="item-heading ion-text-wrap">Adapter les animations au taux de rafraîchissement</p>
+                    <p class="ion-text-wrap">Écran détecté : {{ detectedRefreshRateLabel() }}</p>
+                </ion-toggle>
+            </ion-item>
+            @if (!isDesktop) {
+                <ion-item class="ion-text-wrap">
+                    <ion-select [(ngModel)]="hapticLevel" (ionChange)="hapticLevelChanged()" interface="action-sheet"
+                        [cancelText]="'core.cancel' | translate" [interfaceOptions]="{header: 'Retour haptique'}">
+                        <div slot="label" class="item-heading ion-text-wrap">Retour haptique</div>
+                        <ion-select-option value="off">Désactivé</ion-select-option>
+                        <ion-select-option value="light">Léger</ion-select-option>
+                        <ion-select-option value="normal">Normal</ion-select-option>
+                        <ion-select-option value="strong">Fort</ion-select-option>
+                    </ion-select>
+                </ion-item>
+                <ion-item>
+                    <ion-toggle [(ngModel)]="pinchToZoom" (ionChange)="pinchToZoomChanged($event)">
+                        <p class="item-heading ion-text-wrap">{{ 'core.settings.enablepinchtozoom' | translate }}</p>
+                    </ion-toggle>
+                </ion-item>
+            }
+        }
+
+        @if (activeCategory === 'widget' && !isDesktop) {
+            <ion-item lines="full">
+                <ion-label class="ion-text-wrap">
+                    <p class="item-heading">3 widgets disponibles sur ton écran d'accueil</p>
+                    <p>Prochain cours · Journée complète · Mini cours 2×1</p>
+                </ion-label>
+            </ion-item>
+            <ion-item class="ion-text-wrap">
+                <ion-select [(ngModel)]="widgetConfig.theme" (ionChange)="widgetConfigChanged()" interface="action-sheet"
+                    [cancelText]="'core.cancel' | translate" [interfaceOptions]="{header: 'Thème du widget'}">
+                    <div slot="label" class="item-heading ion-text-wrap">Thème du widget</div>
+                    <ion-select-option value="oled">Noir OLED pur</ion-select-option>
+                    <ion-select-option value="dark">Sombre translucide</ion-select-option>
+                    <ion-select-option value="light">Clair</ion-select-option>
+                    <ion-select-option value="auto">Automatique (comme l'app)</ion-select-option>
+                </ion-select>
+            </ion-item>
+            <ion-item class="ion-text-wrap">
+                <ion-select [(ngModel)]="widgetConfig.opacity" (ionChange)="widgetConfigChanged()" interface="action-sheet"
+                    [cancelText]="'core.cancel' | translate" [interfaceOptions]="{header: 'Opacité du fond du widget'}">
+                    <div slot="label" class="item-heading ion-text-wrap">Opacité du fond du widget</div>
+                    <ion-select-option [value]="0">0 % (transparent)</ion-select-option>
+                    <ion-select-option [value]="35">35 %</ion-select-option>
+                    <ion-select-option [value]="65">65 %</ion-select-option>
+                    <ion-select-option [value]="85">85 %</ion-select-option>
+                    <ion-select-option [value]="100">100 % (opaque)</ion-select-option>
+                </ion-select>
+            </ion-item>
+            <ion-item class="ion-text-wrap">
+                <ion-label>
+                    <p class="item-heading">Couleur d'accent du widget</p>
+                    <div class="oled-row-inline">
+                        <label class="oled-color-circle" title="Couleur d'accent du widget"
+                            [style.background]="widgetConfig.accent || customAccentHex">
+                            <input type="color" [value]="widgetConfig.accent || customAccentHex"
+                                (input)="widgetAccentChanged($any($event.target).value)"
+                                aria-label="Couleur d'accent du widget" />
+                        </label>
+                        <ion-button fill="outline" size="small" (click)="widgetAccentChanged('')">Suivre l'app</ion-button>
+                    </div>
+                </ion-label>
+            </ion-item>
+            <ion-item class="ion-text-wrap">
+                <ion-select [(ngModel)]="widgetConfig.textSize" (ionChange)="widgetConfigChanged()" interface="action-sheet"
+                    [cancelText]="'core.cancel' | translate" [interfaceOptions]="{header: 'Taille du texte du widget'}">
+                    <div slot="label" class="item-heading ion-text-wrap">Taille du texte du widget</div>
+                    <ion-select-option value="compact">Compact</ion-select-option>
+                    <ion-select-option value="normal">Normal</ion-select-option>
+                    <ion-select-option value="large">Grand</ion-select-option>
+                </ion-select>
+            </ion-item>
+            <ion-item>
+                <ion-toggle [(ngModel)]="widgetConfig.showCountdown" (ionChange)="widgetConfigChanged()">
+                    <p class="item-heading ion-text-wrap">Afficher le compte à rebours</p>
+                </ion-toggle>
+            </ion-item>
+            <ion-item>
+                <ion-toggle [(ngModel)]="widgetConfig.showNextLine" (ionChange)="widgetConfigChanged()">
+                    <p class="item-heading ion-text-wrap">Afficher le cours suivant (« Ensuite : ... »)</p>
+                </ion-toggle>
+            </ion-item>
+            <ion-item>
+                <ion-toggle [(ngModel)]="widgetConfig.useUeColor" (ionChange)="widgetConfigChanged()">
+                    <p class="item-heading ion-text-wrap">Barre verticale aux couleurs de l'UE</p>
+                </ion-toggle>
+            </ion-item>
+            <ion-item class="ion-text-wrap">
+                <ion-select [(ngModel)]="widgetConfig.clickTarget" (ionChange)="widgetConfigChanged()" interface="action-sheet"
+                    [cancelText]="'core.cancel' | translate" [interfaceOptions]="{header: 'Page ouverte au clic'}">
+                    <div slot="label" class="item-heading ion-text-wrap">Au clic sur le widget</div>
+                    <ion-select-option value="calendar">Ouvrir l'emploi du temps</ion-select-option>
+                    <ion-select-option value="course">Ouvrir la fiche du cours</ion-select-option>
+                    <ion-select-option value="courses">Ouvrir Mes cours</ion-select-option>
+                </ion-select>
+            </ion-item>
+            <ion-item class="ion-text-wrap">
+                <ion-select [(ngModel)]="reminderVibrateStyle" (ionChange)="reminderVibrateStyleChanged()" interface="action-sheet"
+                    [cancelText]="'core.cancel' | translate" [interfaceOptions]="{header: 'Vibration des rappels de cours'}">
+                    <div slot="label" class="item-heading ion-text-wrap">Vibration des rappels</div>
+                    <ion-select-option value="short">Courte</ion-select-option>
+                    <ion-select-option value="double">Double impulsion (prioritaire)</ion-select-option>
+                    <ion-select-option value="silent">Silencieux</ion-select-option>
+                </ion-select>
+            </ion-item>
+        }
+
+        @if (activeCategory === 'backup') {
+            <ion-item class="ion-text-wrap" button (click)="exportBackup()">
+                <ion-label>
+                    <p class="item-heading">Exporter réglages & EDT (JSON)</p>
+                    <p>Sauvegarder ou partager ta configuration et ton emploi du temps</p>
+                </ion-label>
+                <ion-icon slot="end" name="fas-file-export" aria-hidden="true" />
+            </ion-item>
+            <ion-item class="ion-text-wrap" button (click)="promptImportBackup(backupFileInput)">
+                <ion-label>
+                    <p class="item-heading">Importer réglages & EDT (JSON)</p>
+                    <p>Restaurer depuis un fichier .json ou le presse-papiers</p>
+                </ion-label>
+                <ion-icon slot="end" name="fas-file-import" aria-hidden="true" />
+            </ion-item>
+            @if (isDesktop) {
+                <ion-item class="ion-text-wrap" lines="full">
+                    <ion-label>
+                        <p class="item-heading">Dossier de téléchargement (PC)</p>
+                        <p>Actuel : {{ desktopDownloadDirLabel() }}</p>
+                        <div class="oled-row-inline" style="margin-top: 8px; flex-wrap: wrap;">
+                            <ion-button fill="outline" size="small" (click)="setDesktopDownloadDir('')">Téléchargements</ion-button>
+                            <ion-button fill="outline" size="small" (click)="setDesktopDownloadDir('documents')">Documents</ion-button>
+                            <ion-button fill="outline" size="small" (click)="setDesktopDownloadDir('desktop')">Bureau</ion-button>
+                            <ion-button fill="outline" size="small" (click)="promptCustomDesktopDir()">Chemin personnalisé</ion-button>
+                            <ion-button fill="clear" size="small" (click)="openDesktopDownloadDir()">Ouvrir</ion-button>
+                        </div>
+                    </ion-label>
+                </ion-item>
+                <ion-item class="ion-text-wrap" button (click)="downloadAllDocumentsByUe()">
+                    <ion-label>
+                        <p class="item-heading">Télécharger tous les documents (par UE)</p>
+                        <p>Enregistre les fichiers de tes cours dans {{ desktopDownloadDirLabel() }}/&lt;UE&gt;</p>
+                    </ion-label>
+                    <ion-icon slot="end" name="fas-download" aria-hidden="true" />
+                </ion-item>
+            }
+            <input #backupFileInput type="file" accept="application/json,.json" hidden (change)="onBackupFileSelected($event)" />
+        }
+
+        @if (activeCategory === 'advanced') {
+            <ion-item class="ion-text-wrap">
+                <ion-select [(ngModel)]="selectedLanguage" (ionChange)="languageChanged($event)" interface="action-sheet"
+                    [cancelText]="'core.cancel' | translate" [interfaceOptions]="{header: 'core.settings.language' | translate}">
+                    <div slot="label" class="item-heading ion-text-wrap">{{ 'core.settings.language' | translate }}</div>
+                    <ion-select-option *ngFor="let entry of languages" [value]="entry.code">{{ entry.name }}</ion-select-option>
+                </ion-select>
+            </ion-item>
+            <core-dynamic-component [component]="editorSettingsComponentClass" />
+            @if (displayIframeHelp) {
+                <ion-item lines="none">
+                    <ion-label>
+                        <p class="item-heading ion-text-wrap">{{ 'core.settings.ioscookies' | translate }}</p>
+                        <p class="ion-text-wrap">{{ 'core.settings.ioscookiesdescription' | translate }}</p>
+                        <ion-button expand="block" (click)="openNativeSettings($event)">
+                            {{ 'core.opensettings' | translate }}
+                        </ion-button>
+                    </ion-label>
+                </ion-item>
+            }
+            <ion-item>
+                <ion-toggle [(ngModel)]="debugDisplay" (ionChange)="debugDisplayChanged($event)">
+                    <p class="item-heading ion-text-wrap">{{ 'core.settings.debugdisplay' | translate }}</p>
+                    <p class="ion-text-wrap">{{ 'core.settings.debugdisplaydescription' | translate }}</p>
+                </ion-toggle>
+            </ion-item>
+            @if (analyticsSettingVisible()) {
+                <ion-item>
+                    <ion-label>
+                        <p class="item-heading ion-text-wrap">{{ 'core.settings.enableanalytics' | translate }}</p>
+                        <p class="ion-text-wrap">{{ 'core.settings.enableanalyticsdescription' | translate }}</p>
+                    </ion-label>
+                    <ion-toggle [(ngModel)]="analyticsEnabled" (ionChange)="analyticsEnabledChanged($event)" slot="end" />
+                </ion-item>
+            }
         }
     </ion-list>
 </ion-content>
