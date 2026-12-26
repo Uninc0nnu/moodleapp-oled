@@ -124,7 +124,7 @@ export class CoreLoadingComponent implements AsyncDirective, OnDestroy {
                 // @TODO: Remove this workaround when updating to Angular v21, as the problem should be fixed by then.
                 const container = this.element.querySelector('.core-loading-container');
                 if (container && !container.classList.contains('hide-animation')) {
-                    if (Date.now() - this.createdAt < 180) {
+                    if (Date.now() - this.createdAt < 240) {
                         container.remove();
                     } else {
                         container.classList.add('hide-animation');

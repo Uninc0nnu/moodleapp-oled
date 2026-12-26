@@ -494,6 +494,7 @@
                     <ion-select [(ngModel)]="scrollToTopSide" (ionChange)="scrollToTopSideChanged()" interface="action-sheet"
                         [cancelText]="'core.cancel' | translate" [interfaceOptions]="{header: 'Position du bouton Retour en haut'}">
                         <div slot="label" class="item-heading ion-text-wrap">Côté du bouton « Retour en haut »</div>
+                        <ion-select-option value="auto">Automatique (évite le texte)</ion-select-option>
                         <ion-select-option value="left">Gauche</ion-select-option>
                         <ion-select-option value="right">Droite</ion-select-option>
                     </ion-select>

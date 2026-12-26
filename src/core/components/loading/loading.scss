@@ -78,7 +78,7 @@
         background-color: var(--loading-background);
         @include core-transition(all, 200ms);
         opacity: 0;
-        animation: core-loading-reveal 120ms ease 90ms forwards;
+        animation: core-loading-reveal 120ms ease 150ms forwards;
         display: var(--loading-display);
         justify-content: center;
         align-items: center;

@@ -135,7 +135,7 @@ export default class CoreSettingsGeneralPage implements OnDestroy {
     dockPillTint: CoreOledDockPillTint = 'neutral';
     dockDoubleTapEnabled = true;
     dockBadgeStyle: CoreOledDockBadgeStyle = 'count';
-    scrollToTopSide: CoreOledScrollToTopSide = 'left';
+    scrollToTopSide: CoreOledScrollToTopSide = 'auto';
     headerTitleStyle: CoreOledHeaderTitleStyle = 'left';
     showHeaderAvatar = true;
     widgetConfig: CoreOledWidgetConfig = { ...CoreOledRuntimePrefs.widgetConfig };

@@ -796,7 +796,14 @@ export class CoreSettingsHelperProvider {
         CoreOledRuntimePrefs.dockPillTint = await CoreConfig.get<CoreOledDockPillTint>('CoreOledDockPillTint', 'neutral');
         CoreOledRuntimePrefs.dockDoubleTapEnabled = (await CoreConfig.get<number>('CoreOledDockDoubleTap', 1)) === 1;
         CoreOledRuntimePrefs.dockBadgeStyle = await CoreConfig.get<CoreOledDockBadgeStyle>('CoreOledDockBadgeStyle', 'count');
-        CoreOledRuntimePrefs.scrollToTopSide = await CoreConfig.get<CoreOledScrollToTopSide>('CoreOledScrollToTopSide', 'left');
+        const autoMigrated = (await CoreConfig.get<number>('CoreOledScrollToTopAutoMigrated', 0)) === 1;
+        if (!autoMigrated) {
+            CoreOledRuntimePrefs.scrollToTopSide = 'auto';
+            await CoreConfig.set('CoreOledScrollToTopSide', 'auto');
+            await CoreConfig.set('CoreOledScrollToTopAutoMigrated', 1);
+        } else {
+            CoreOledRuntimePrefs.scrollToTopSide = await CoreConfig.get<CoreOledScrollToTopSide>('CoreOledScrollToTopSide', 'auto');
+        }
         CoreOledRuntimePrefs.headerTitleStyle = await CoreConfig.get<CoreOledHeaderTitleStyle>('CoreOledHeaderTitleStyle', 'left');
         this.applyHeaderTitleStyle(CoreOledRuntimePrefs.headerTitleStyle);
         CoreOledRuntimePrefs.showHeaderAvatar = (await CoreConfig.get<number>('CoreOledShowHeaderAvatar', 1)) === 1;
@@ -2053,6 +2060,7 @@ export class CoreSettingsHelperProvider {
     async setScrollToTopSide(side: CoreOledScrollToTopSide): Promise<void> {
         CoreOledRuntimePrefs.scrollToTopSide = side;
         await CoreConfig.set('CoreOledScrollToTopSide', side);
+        window.dispatchEvent(new Event('oled-scroll-top-config-changed'));
     }
 
     applyHeaderTitleStyle(style: CoreOledHeaderTitleStyle): void {
@@ -2587,7 +2595,7 @@ export type CoreOledDockBottomOffset = 'low' | 'normal' | 'high';
 export type CoreOledDockIndicatorStyle = 'pill' | 'ring' | 'dot' | 'icon-only';
 export type CoreOledDockPillTint = 'neutral' | 'accent';
 export type CoreOledDockBadgeStyle = 'count' | 'dot' | 'hidden';
-export type CoreOledScrollToTopSide = 'left' | 'right';
+export type CoreOledScrollToTopSide = 'auto' | 'left' | 'right';
 export type CoreOledHeaderTitleStyle = 'left' | 'center' | 'large';
 export type CoreOledReminderVibrateStyle = 'short' | 'double' | 'silent';
 export type CoreOledLineHeight = 'compact' | 'normal' | 'relaxed';
@@ -2806,7 +2814,7 @@ export const CoreOledRuntimePrefs: {
     dockPillTint: 'neutral',
     dockDoubleTapEnabled: true,
     dockBadgeStyle: 'count',
-    scrollToTopSide: 'left',
+    scrollToTopSide: 'auto',
     headerTitleStyle: 'left',
     showHeaderAvatar: true,
     widgetConfig: {

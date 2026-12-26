@@ -231,15 +231,17 @@ export default class CoreCourseContentsPage implements OnInit, OnDestroy, CoreRe
             return;
         }
 
-        // Fast path: render cached sections immediately while syncing & refreshing course metadata in parallel.
+        // Fast path: render cached sections immediately while syncing & refreshing secondary metadata in parallel.
         runSync().catch(() => {});
+        this.loadCourseFormatOptions().catch(() => {});
+        updateCourse().then(() => {
+            if (!this.isDestroyed) {
+                this.changeDetectorRef.markForCheck();
+            }
+        }).catch(() => {});
 
         try {
-            await Promise.all([
-                this.loadSections(false),
-                this.loadCourseFormatOptions(),
-                updateCourse(),
-            ]);
+            await this.loadSections(false);
         } catch (error) {
             CoreAlerts.showError(error, { default: Translate.instant('core.course.couldnotloadsectioncontent') });
         }

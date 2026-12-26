@@ -208,9 +208,31 @@
     @include dark-palette();
 }
 
-// Keep bottom FABs (e.g. Calendar "+") cleanly above the floating dock.
+:root {
+    --oled-fab-bottom: calc(78px + var(--oled-dock-bottom, 10px) + var(--ion-safe-area-bottom, 0px));
+}
+
+// Keep bottom FABs (Course Index, Calendar "+") cleanly aligned with the floating scroll-to-top button.
 ion-fab[vertical="bottom"] {
-    bottom: calc(110px + var(--oled-dock-bottom, 10px) + var(--ion-safe-area-bottom, 0px)) !important;
+    bottom: var(--oled-fab-bottom) !important;
+
+    &[horizontal="end"] {
+        inset-inline-end: 16px;
+    }
+
+    &[horizontal="start"] {
+        inset-inline-start: 16px;
+    }
+
+    ion-fab-button {
+        width: 48px;
+        height: 48px;
+    }
+}
+
+// Ensure course index page always has an opaque backdrop so the previous page never bleeds through.
+page-core-course-index {
+    background: var(--ion-background-color);
 }
 
 // Course progress bar: white track background + accent completion bar.
@@ -230,7 +252,7 @@ core-split-view > ion-content.menu {
 
 // X / Twitter-style floating auto-hide header: content scrolls all the way to the top edge
 // with no blank bar left behind, and the blurred translucent header slides back over content on scroll up.
-:root.oled-header-autohide .ion-page > ion-header {
+:root.oled-header-autohide .ion-page:not(page-core-course-index):not(.collapsible-header-page) > ion-header {
     position: absolute;
     top: 0;
     left: 0;
@@ -240,31 +262,31 @@ core-split-view > ion-content.menu {
     will-change: transform, opacity;
 }
 
-:root.dark.oled-header-autohide .ion-page > ion-header ion-toolbar {
+:root.dark.oled-header-autohide .ion-page:not(page-core-course-index):not(.collapsible-header-page) > ion-header ion-toolbar {
     --background: rgba(0, 0, 0, 0.78);
     backdrop-filter: blur(var(--oled-blur, 18px));
     -webkit-backdrop-filter: blur(var(--oled-blur, 18px));
 }
 
-:root:not(.dark).oled-header-autohide .ion-page > ion-header ion-toolbar {
+:root:not(.dark).oled-header-autohide .ion-page:not(page-core-course-index):not(.collapsible-header-page) > ion-header ion-toolbar {
     --background: rgba(255, 255, 255, 0.85);
     backdrop-filter: blur(var(--oled-blur, 18px));
     -webkit-backdrop-filter: blur(var(--oled-blur, 18px));
 }
 
-:root.oled-header-autohide .ion-page > ion-header + ion-content {
+:root.oled-header-autohide .ion-page:not(page-core-course-index):not(.collapsible-header-page) > ion-header + ion-content {
     --padding-top: calc(56px + var(--ion-safe-area-top, 0px));
 }
 
-:root.oled-header-autohide .ion-page > ion-header:has(ion-toolbar:nth-of-type(2)) + ion-content {
+:root.oled-header-autohide .ion-page:not(page-core-course-index):not(.collapsible-header-page) > ion-header:has(ion-toolbar:nth-of-type(2)) + ion-content {
     --padding-top: calc(108px + var(--ion-safe-area-top, 0px));
 }
 
-:root.oled-header-autohide .ion-page > ion-header + core-tabs {
+:root.oled-header-autohide .ion-page:not(page-core-course-index):not(.collapsible-header-page) > ion-header + core-tabs {
     padding-top: calc(56px + var(--ion-safe-area-top, 0px));
 }
 
-:root.oled-header-autohide.oled-header-hidden .ion-page > ion-header {
+:root.oled-header-autohide.oled-header-hidden .ion-page:not(page-core-course-index):not(.collapsible-header-page) > ion-header {
     transform: translate3d(0, -100%, 0);
     opacity: 0;
     pointer-events: none;
@@ -551,6 +573,16 @@ html:not(.dark) ion-action-sheet .action-sheet-group {
         }
     }
 
+    page-core-course-index,
+    page-core-course-index .core-course-header {
+        background: var(--oled-sky-top) !important;
+    }
+
+    page-core-course-index .core-course-header ion-item {
+        --background: var(--oled-sky-top) !important;
+        background: var(--oled-sky-top) !important;
+    }
+
     ion-item-divider {
         --background: transparent !important;
         background: transparent !important;
@@ -711,7 +743,7 @@ html:not(.dark) ion-action-sheet .action-sheet-group {
     }
 }
 
-:root.oled-sky-active.oled-header-autohide .ion-page > ion-header ion-toolbar {
+:root.oled-sky-active.oled-header-autohide .ion-page:not(page-core-course-index):not(.collapsible-header-page) > ion-header ion-toolbar {
     --background: rgba(var(--oled-sky-top-rgb), 0.72);
 }
 

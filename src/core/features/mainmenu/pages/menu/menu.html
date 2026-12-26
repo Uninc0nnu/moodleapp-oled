@@ -67,7 +67,9 @@
     </ion-tab-bar>
 </ion-tabs>
 @if (showScrollToTop()) {
-    <button type="button" class="oled-scroll-top-btn" [class.scroll-top-right]="scrollToTopSide() === 'right'"
+    <button type="button" class="oled-scroll-top-btn"
+        [class.oled-scroll-top-ready]="scrollToTopReady()"
+        [style.transform]="scrollToTopTransform()"
         (click)="scrollToTop()" aria-label="Retour en haut">
         <ion-icon name="chevron-up" aria-hidden="true" />
     </button>

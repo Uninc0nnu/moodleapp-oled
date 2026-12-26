@@ -211,9 +211,20 @@ export class CoreCourseFormatComponent implements OnInit, OnChanges, OnDestroy {
             this.displayCourseIndex = CoreCourseFormatDelegate.displayCourseIndex(this.course);
             this.displayBlocks = CoreCourseFormatDelegate.displayBlocks(this.course);
 
-            this.hasBlocks = await CoreBlockHelper.hasCourseBlocks(this.course.id);
+            const currentCourseId = this.course.id;
+            CoreBlockHelper.hasCourseBlocks(currentCourseId).then((hasBlocks) => {
+                if (this.course?.id === currentCourseId && this.hasBlocks !== hasBlocks) {
+                    this.hasBlocks = hasBlocks;
+                    this.changeDetectorRef.markForCheck();
+                }
+            }).catch(() => {});
 
-            this.communicationRoomUrl = await CoreCourseHelper.getCourseCommunicationRoom(this.course);
+            CoreCourseHelper.getCourseCommunicationRoom(this.course).then((roomUrl) => {
+                if (this.course?.id === currentCourseId && this.communicationRoomUrl !== roomUrl) {
+                    this.communicationRoomUrl = roomUrl;
+                    this.changeDetectorRef.markForCheck();
+                }
+            }).catch(() => {});
         }
 
         if (changes.sections && this.sections) {

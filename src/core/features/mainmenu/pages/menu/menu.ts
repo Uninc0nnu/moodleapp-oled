@@ -136,6 +136,12 @@ export default class CoreMainMenuPage implements OnInit, OnDestroy {
                 if (inConv && !this.isDesktop) {
                     this.dockHidden.set(true);
                 }
+                if (this.scrollTopRepositionTimer) {
+                    clearTimeout(this.scrollTopRepositionTimer);
+                    this.scrollTopRepositionTimer = undefined;
+                }
+                this.scrollToTopReady.set(false);
+                this.scrollTopPos = undefined;
                 this.showScrollToTop.set(false);
                 document.documentElement.classList.remove('oled-header-hidden');
                 setTimeout(() => {
@@ -217,6 +223,9 @@ export default class CoreMainMenuPage implements OnInit, OnDestroy {
 
         this.resizeListener = CoreDom.onWindowResize(() => {
             this.updateHandlers();
+            if (this.showScrollToTop()) {
+                this.updateScrollToTopPosition(false);
+            }
         });
         document.addEventListener('ionBackButton', this.backButtonFunction);
 
@@ -269,12 +278,35 @@ export default class CoreMainMenuPage implements OnInit, OnDestroy {
             }
 
             const nextScrollTopVisible = CoreOledRuntimePrefs.scrollToTopButton && top > 400;
+            this.activeScrollContent = ev.target as (HTMLElement & { scrollToTop?: (duration?: number) => Promise<void> }) | null;
+
             if (nextScrollTopVisible !== this.showScrollToTop()) {
-                this.showScrollToTop.set(nextScrollTopVisible);
+                if (this.scrollTopRepositionTimer) {
+                    clearTimeout(this.scrollTopRepositionTimer);
+                    this.scrollTopRepositionTimer = undefined;
+                }
+                if (nextScrollTopVisible) {
+                    this.scrollToTopReady.set(false);
+                    this.showScrollToTop.set(true);
+                    this.updateScrollToTopPosition(true);
+                } else {
+                    this.scrollToTopReady.set(false);
+                    this.scrollTopPos = undefined;
+                    this.showScrollToTop.set(false);
+                }
+            } else if (nextScrollTopVisible) {
+                if (this.scrollTopRepositionTimer) {
+                    clearTimeout(this.scrollTopRepositionTimer);
+                }
+                this.scrollTopRepositionTimer = setTimeout(() => {
+                    this.scrollTopRepositionTimer = undefined;
+                    if (this.showScrollToTop()) {
+                        this.updateScrollToTopPosition(false);
+                    }
+                }, 150);
             }
 
             this.lastScrollTop = top;
-            this.activeScrollContent = ev.target as (HTMLElement & { scrollToTop?: (duration?: number) => Promise<void> }) | null;
         };
         this.hostElement.addEventListener('ionScroll', this.scrollListener, { passive: true, capture: true });
         setTimeout(() => this.enableIonScrollEvents(), 400);
@@ -355,6 +387,13 @@ export default class CoreMainMenuPage implements OnInit, OnDestroy {
             this.handleWidgetTarget(detail);
         };
         window.addEventListener('oled-widget-open', this.widgetOpenListener);
+
+        this.scrollTopConfigListener = () => {
+            if (this.showScrollToTop()) {
+                this.updateScrollToTopPosition(true);
+            }
+        };
+        window.addEventListener('oled-scroll-top-config-changed', this.scrollTopConfigListener);
 
         setTimeout(() => this.consumePendingWidgetTarget(), 400);
     }
@@ -511,6 +550,11 @@ export default class CoreMainMenuPage implements OnInit, OnDestroy {
     }
 
     readonly showScrollToTop = signal(false);
+    readonly scrollToTopReady = signal(false);
+    readonly scrollToTopTransform = signal('translate3d(-999px, -999px, 0)');
+    protected scrollTopPos?: { x: number; y: number };
+    protected scrollTopRepositionTimer?: ReturnType<typeof setTimeout>;
+    protected scrollTopConfigListener?: () => void;
     protected activeScrollContent: (HTMLElement & { scrollToTop?: (duration?: number) => Promise<void> }) | null = null;
     protected swipeStart?: { x: number; y: number; time: number };
     protected lastHeaderHidden = false;
@@ -521,13 +565,300 @@ export default class CoreMainMenuPage implements OnInit, OnDestroy {
 
     async scrollToTop(): Promise<void> {
         triggerOledHaptic(12);
+        if (this.scrollTopRepositionTimer) {
+            clearTimeout(this.scrollTopRepositionTimer);
+            this.scrollTopRepositionTimer = undefined;
+        }
         if (this.activeScrollContent?.scrollToTop) {
             await this.activeScrollContent.scrollToTop(300);
         }
         this.dockHidden.set(false);
+        this.scrollToTopReady.set(false);
+        this.scrollTopPos = undefined;
         this.showScrollToTop.set(false);
         this.lastHeaderHidden = false;
         document.documentElement.classList.remove('oled-header-hidden');
+    }
+
+    protected updateScrollToTopPosition(forceInitial: boolean): void {
+        const vw = window.innerWidth;
+        const vh = window.innerHeight;
+        const size = 48;
+        const margin = 16;
+
+        // Collect visible bottom FAB buttons (e.g. Course Index, Calendar "+").
+        const fabButtons = Array.from(
+            document.querySelectorAll('ion-fab[vertical="bottom"] ion-fab-button'),
+        ) as HTMLElement[];
+        const visibleFabRects: DOMRect[] = [];
+        for (const el of fabButtons) {
+            if (el.closest('.ion-page-hidden')) {
+                continue;
+            }
+            const rect = el.getBoundingClientRect();
+            if (rect.width <= 10 || rect.height <= 10 || rect.top <= vh * 0.45 || rect.bottom > vh + 4) {
+                continue;
+            }
+            const style = window.getComputedStyle(el);
+            if (style.visibility === 'hidden' || Number(style.opacity) === 0) {
+                continue;
+            }
+            visibleFabRects.push(rect);
+        }
+        const primaryFabRect = visibleFabRects[0];
+
+        // Compute baseY so the button aligns pixel-for-pixel with any visible bottom FAB (e.g. Course Index).
+        let baseY: number;
+        if (primaryFabRect) {
+            baseY = Math.round(primaryFabRect.top + (primaryFabRect.height - size) / 2);
+        } else {
+            const footers = Array.from(document.querySelectorAll('ion-footer')) as HTMLElement[];
+            const activeFooterRect = footers
+                .filter((el) => !el.closest('.ion-page-hidden'))
+                .map((el) => el.getBoundingClientRect())
+                .find((r) => r.height > 20 && r.top > vh * 0.5);
+
+            if (activeFooterRect) {
+                baseY = Math.round(activeFooterRect.top - size - 14);
+            } else if (this.tabsPlacement() === CoreMainMenuPlacement.BOTTOM && !this.isInConversation() && !this.dockHidden()) {
+                const tabBar = this.hostElement.querySelector('ion-tab-bar.mainmenu-tabs') as HTMLElement | null;
+                const tabRect = tabBar?.getBoundingClientRect();
+                if (tabRect && tabRect.height > 20 && tabRect.top < vh) {
+                    baseY = Math.round(tabRect.top - size - 14);
+                } else {
+                    baseY = Math.round(vh - size - 24);
+                }
+            } else {
+                baseY = Math.round(vh - size - 24);
+            }
+        }
+        baseY = Math.max(80, Math.min(vh - size - 14, baseY));
+
+        // Hard obstacles to avoid strictly (bottom FABs + visible network pill).
+        const hardObstacles: DOMRect[] = [...visibleFabRects];
+        const netMsg = this.hostElement.querySelector('.core-network-message') as HTMLElement | null;
+        if (netMsg) {
+            const netStyle = window.getComputedStyle(netMsg);
+            if (netStyle.visibility === 'visible' && Number(netStyle.opacity) > 0.1) {
+                hardObstacles.push(netMsg.getBoundingClientRect());
+            }
+        }
+
+        const side = CoreOledRuntimePrefs.scrollToTopSide;
+        let chosenX = margin;
+        let chosenY = baseY;
+
+        if (side === 'left') {
+            chosenX = primaryFabRect && primaryFabRect.left < vw / 2
+                ? Math.min(vw - size - margin, Math.round(primaryFabRect.right + 12))
+                : margin;
+            chosenY = baseY;
+        } else if (side === 'right') {
+            chosenX = primaryFabRect && primaryFabRect.left > vw / 2
+                ? Math.max(margin, Math.round(primaryFabRect.left - size - 12))
+                : vw - size - margin;
+            chosenY = baseY;
+        } else {
+            const centerX = Math.round((vw - size) / 2);
+            const candidates: Array<{ x: number; y: number }> = [];
+
+            if (primaryFabRect && primaryFabRect.left > vw / 2) {
+                candidates.push(
+                    { x: Math.max(margin, Math.round(primaryFabRect.left - size - 12)), y: baseY },
+                    { x: margin, y: baseY },
+                    { x: centerX, y: baseY },
+                    { x: Math.round(vw * 0.62 - size / 2), y: baseY },
+                    { x: Math.round(vw * 0.34 - size / 2), y: baseY },
+                );
+            } else if (primaryFabRect) {
+                candidates.push(
+                    { x: vw - size - margin, y: baseY },
+                    { x: Math.min(vw - size - margin, Math.round(primaryFabRect.right + 12)), y: baseY },
+                    { x: centerX, y: baseY },
+                    { x: Math.round(vw * 0.62 - size / 2), y: baseY },
+                    { x: Math.round(vw * 0.34 - size / 2), y: baseY },
+                );
+            } else {
+                candidates.push(
+                    { x: vw - size - margin, y: baseY },
+                    { x: margin, y: baseY },
+                    { x: centerX, y: baseY },
+                    { x: Math.round(vw * 0.72 - size / 2), y: baseY },
+                    { x: Math.round(vw * 0.28 - size / 2), y: baseY },
+                );
+            }
+
+            // Hysteresis: keep current horizontal spot if it's still completely clear.
+            const hasPrevOnRow = !forceInitial && !!this.scrollTopPos && Math.abs(this.scrollTopPos.y - baseY) <= 2;
+            const currentScore = hasPrevOnRow
+                ? this.scoreScrollTopCandidate(this.scrollTopPos!.x, baseY, size, hardObstacles)
+                : Number.POSITIVE_INFINITY;
+
+            if (hasPrevOnRow && currentScore === 0) {
+                chosenX = this.scrollTopPos!.x;
+                chosenY = baseY;
+            } else {
+                let bestCandidate = candidates[0];
+                let bestScore = Number.POSITIVE_INFINITY;
+
+                for (const c of candidates) {
+                    const s = this.scoreScrollTopCandidate(c.x, c.y, size, hardObstacles);
+                    if (s < bestScore) {
+                        bestScore = s;
+                        bestCandidate = c;
+                    }
+                    if (s === 0) {
+                        break;
+                    }
+                }
+
+                // Fallback rows higher up only when there is no bottom FAB to align with and the whole bottom row has text.
+                if (!primaryFabRect && bestScore > 0) {
+                    const fallbackRows = [baseY - 56, baseY - 112].filter((y) => y > 120);
+                    for (const fy of fallbackRows) {
+                        for (const fx of [vw - size - margin, margin]) {
+                            const s = this.scoreScrollTopCandidate(fx, fy, size, hardObstacles);
+                            if (s < bestScore * 0.6) {
+                                bestScore = s;
+                                bestCandidate = { x: fx, y: fy };
+                            }
+                        }
+                    }
+                }
+
+                if (hasPrevOnRow && bestScore >= currentScore * 0.75) {
+                    chosenX = this.scrollTopPos!.x;
+                    chosenY = baseY;
+                } else {
+                    chosenX = bestCandidate.x;
+                    chosenY = bestCandidate.y;
+                }
+            }
+        }
+
+        chosenX = Math.max(margin, Math.min(vw - size - margin, chosenX));
+        this.scrollTopPos = { x: chosenX, y: chosenY };
+        this.scrollToTopTransform.set(`translate3d(${chosenX}px, ${chosenY}px, 0)`);
+
+        if (forceInitial) {
+            window.requestAnimationFrame(() => {
+                if (this.showScrollToTop()) {
+                    this.scrollToTopReady.set(true);
+                }
+            });
+        } else {
+            this.scrollToTopReady.set(true);
+        }
+    }
+
+    protected scoreScrollTopCandidate(x: number, y: number, size: number, hardObstacles: DOMRect[]): number {
+        const candLeft = x - 4;
+        const candTop = y - 4;
+        const candRight = x + size + 4;
+        const candBottom = y + size + 4;
+
+        for (const r of hardObstacles) {
+            if (
+                candRight > r.left - 8
+                && candLeft < r.right + 8
+                && candBottom > r.top - 8
+                && candTop < r.bottom + 8
+            ) {
+                return 1_000_000;
+            }
+        }
+
+        const samplePts: Array<[number, number]> = [
+            [x + size / 2, y + size / 2],
+            [x + 10, y + 10],
+            [x + size - 10, y + 10],
+            [x + 10, y + size - 10],
+            [x + size - 10, y + size - 10],
+        ];
+
+        const ignoredTags = new Set(['HTML', 'BODY', 'ION-APP', 'ION-TABS', 'ION-ROUTER-OUTLET', 'ION-CONTENT']);
+        const collected = new Set<Element>();
+
+        for (const [px, py] of samplePts) {
+            if (typeof document.elementsFromPoint !== 'function') {
+                break;
+            }
+            const els = document.elementsFromPoint(px, py);
+            for (const el of els) {
+                if (
+                    ignoredTags.has(el.tagName)
+                    || el.closest('.oled-scroll-top-btn, .core-network-message, ion-tab-bar, .ion-page-hidden')
+                ) {
+                    continue;
+                }
+                collected.add(el);
+                const container = el.closest(
+                    'ion-item, ion-card, core-message, .message, .addon-messages-message-text, p, h1, h2, h3, h4, li, ion-label, .oled-tt-slot, core-course-module',
+                );
+                if (container && !container.closest('.ion-page-hidden')) {
+                    collected.add(container);
+                }
+                if (collected.size >= 16) {
+                    break;
+                }
+            }
+            if (collected.size >= 16) {
+                break;
+            }
+        }
+
+        const overlapArea = (r: DOMRect): number => {
+            const ox = Math.min(candRight, r.right) - Math.max(candLeft, r.left);
+            const oy = Math.min(candBottom, r.bottom) - Math.max(candTop, r.top);
+
+            return ox > 0 && oy > 0 ? ox * oy : 0;
+        };
+
+        let score = 0;
+        const range = document.createRange();
+        const seenTextNodes = new Set<Node>();
+        const seenVisualEls = new Set<Element>();
+        const visualSelector = 'img, svg, ion-icon, ion-avatar, core-course-image, ion-button, button, ion-badge, core-progress-bar';
+
+        for (const el of collected) {
+            const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+            let node = walker.nextNode();
+            while (node) {
+                if (!seenTextNodes.has(node)) {
+                    seenTextNodes.add(node);
+                    const text = node.textContent?.trim();
+                    const parent = node.parentElement;
+                    if (text && parent && !parent.closest('.sr-only, .oled-scroll-top-btn, ion-tab-bar')) {
+                        try {
+                            range.selectNodeContents(node);
+                            const rects = range.getClientRects();
+                            for (let i = 0; i < rects.length; i++) {
+                                score += overlapArea(rects[i]) * 4;
+                            }
+                        } catch {
+                            // Ignore detached range errors.
+                        }
+                    }
+                }
+                node = walker.nextNode();
+            }
+
+            if (el.matches(visualSelector) && !seenVisualEls.has(el)) {
+                seenVisualEls.add(el);
+                score += overlapArea(el.getBoundingClientRect()) * 1.5;
+            }
+            const visuals = el.querySelectorAll(visualSelector);
+            for (let i = 0; i < visuals.length; i++) {
+                const v = visuals[i];
+                if (seenVisualEls.has(v) || v.closest('.oled-scroll-top-btn, ion-tab-bar')) {
+                    continue;
+                }
+                seenVisualEls.add(v);
+                score += overlapArea(v.getBoundingClientRect()) * 1.5;
+            }
+        }
+
+        return score;
     }
 
     /**
@@ -711,6 +1042,13 @@ export default class CoreMainMenuPage implements OnInit, OnDestroy {
         }
         if (this.widgetOpenListener) {
             window.removeEventListener('oled-widget-open', this.widgetOpenListener);
+        }
+        if (this.scrollTopConfigListener) {
+            window.removeEventListener('oled-scroll-top-config-changed', this.scrollTopConfigListener);
+        }
+        if (this.scrollTopRepositionTimer) {
+            clearTimeout(this.scrollTopRepositionTimer);
+            this.scrollTopRepositionTimer = undefined;
         }
         this.lastHeaderHidden = false;
         document.documentElement.classList.remove('oled-header-hidden');
