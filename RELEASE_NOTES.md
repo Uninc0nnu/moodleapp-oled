@@ -1,5 +1,4 @@
 ### Correctifs visuels de cette mise à jour (`v5.3.0`)
 
-- **Accueil épuré** : suppression du titre « Mes cours » au-dessus de la barre de recherche.
-- **Menus déroulants parfaitement lisibles** : fond opaque teinté sur les popovers (*Tout / En cours / À venir*, *Nom / Dernier accès*) pour qu'aucun texte ne transpire derrière.
-- **Menu « Compte utilisateur » accordé aux thèmes** : le tiroir latéral reprend désormais le dégradé continu du *Ciel dynamique*, des cartes effet verre nuageux et un pied de menu assorti.
+- **Menu « Compte utilisateur » harmonisé sur tous les thèmes** : correction du sélecteur `core-main-menu-user-menu` avec cartes arrondies `14 px` en mode OLED / sombre / clair et dégradé verre nuageux en mode *Ciel dynamique*.
+- **Coins continus sur « Filtrer mes cours » en mode Nuit OLED** : bordure unique sur `.searchbar-input-container` supprimant les coins rognés / trous aux angles.

@@ -354,12 +354,38 @@ ion-button {
 }
 
 ion-searchbar .searchbar-input-container {
-    border-radius: var(--oled-btn-radius, 10px) !important;
+    border: 1px solid var(--ion-searchbar-border-color, var(--core-input-stroke)) !important;
+    border-radius: var(--oled-btn-radius, 12px) !important;
+    background: var(--ion-searchbar-background) !important;
     overflow: hidden;
 }
 
 ion-searchbar .searchbar-input {
-    border-radius: var(--oled-btn-radius, 10px) !important;
+    border: none !important;
+    box-shadow: none !important;
+    background: transparent !important;
+    border-radius: 0 !important;
+}
+
+// Unified rounded card layout for the user account drawer across all themes.
+core-main-menu-user-menu > ion-content ion-list {
+    background: transparent !important;
+    padding: 4px 0 12px;
+}
+
+core-main-menu-user-menu > ion-content ion-item.core-usermenu-siteinfo {
+    --background: transparent !important;
+    --border-color: transparent;
+    --inner-border-width: 0;
+}
+
+core-main-menu-user-menu > ion-content ion-item:not(.core-usermenu-siteinfo) {
+    --border-color: transparent;
+    --inner-border-width: 0;
+    margin: 6px 12px;
+    border-radius: 14px;
+    border: 1px solid var(--ion-border-color, rgba(128, 128, 128, 0.22));
+    overflow: hidden;
 }
 
 // Display density presets.
@@ -644,28 +670,32 @@ html:not(.dark) ion-action-sheet .action-sheet-group {
     }
 
     // Theme the user account drawer (Compte utilisateur) to match the dynamic sky.
-    core-mainmenu-user-menu > ion-content {
+    core-main-menu-user-menu > ion-content {
         --background: var(--oled-sky-gradient) !important;
     }
 
-    core-mainmenu-user-menu > ion-content ion-list {
+    core-main-menu-user-menu > ion-content ion-list {
         background: transparent !important;
         --ion-item-background: transparent !important;
     }
 
-    core-mainmenu-user-menu > ion-content ion-item {
-        --background: var(--oled-sky-glass-card) !important;
-        --border-color: transparent;
-        margin: 6px 12px;
-        border-radius: 14px;
-        border: 1px solid var(--oled-sky-card-border);
-        box-shadow: var(--oled-sky-shadow);
-        backdrop-filter: blur(14px);
-        -webkit-backdrop-filter: blur(14px);
-        overflow: hidden;
+    core-main-menu-user-menu > ion-content ion-item.core-usermenu-siteinfo {
+        --background: transparent !important;
+        border: none !important;
+        box-shadow: none !important;
     }
 
-    core-mainmenu-user-menu > ion-footer {
+    core-main-menu-user-menu > ion-content ion-item:not(.core-usermenu-siteinfo) {
+        --background: var(--oled-sky-glass-card) !important;
+        --border-color: transparent;
+        --inner-border-width: 0;
+        border: 1px solid var(--oled-sky-card-border) !important;
+        box-shadow: var(--oled-sky-shadow) !important;
+        backdrop-filter: blur(14px);
+        -webkit-backdrop-filter: blur(14px);
+    }
+
+    core-main-menu-user-menu > ion-footer {
         background: var(--oled-sky-bottom) !important;
         border-top: 1px solid var(--oled-sky-card-border);
 
