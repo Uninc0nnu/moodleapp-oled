@@ -415,15 +415,15 @@ ion-action-sheet .action-sheet-group {
 html.dark ion-popover::part(content),
 html.dark ion-alert .alert-wrapper,
 html.dark ion-action-sheet .action-sheet-group {
-    background: rgba(18, 18, 18, 0.72) !important;
-    border: 1px solid rgba(255, 255, 255, 0.12) !important;
+    background: rgba(18, 18, 22, 0.94) !important;
+    border: 1px solid rgba(255, 255, 255, 0.14) !important;
 }
 
 html:not(.dark) ion-popover::part(content),
 html:not(.dark) ion-alert .alert-wrapper,
 html:not(.dark) ion-action-sheet .action-sheet-group {
-    background: rgba(255, 255, 255, 0.78) !important;
-    border: 1px solid rgba(0, 0, 0, 0.08) !important;
+    background: rgba(255, 255, 255, 0.96) !important;
+    border: 1px solid rgba(0, 0, 0, 0.10) !important;
 }
 
 // #1 Dark surface background variants (carbon, midnight, forest)
@@ -619,12 +619,60 @@ html:not(.dark) ion-action-sheet .action-sheet-group {
     }
 
     ion-modal .ion-page > ion-content,
-    ion-popover ion-content,
     ion-alert .alert-wrapper,
     ion-action-sheet .action-sheet-group {
         --background: var(--oled-sky-card);
         background: var(--oled-sky-card);
         --ion-item-background: var(--oled-sky-card);
+    }
+
+    // Solid readable popovers/dropdowns matching the active sky palette.
+    ion-popover::part(content) {
+        background: var(--oled-sky-card) !important;
+        border: 1px solid var(--oled-sky-card-border) !important;
+        box-shadow: var(--oled-sky-shadow) !important;
+    }
+
+    ion-popover ion-content,
+    ion-popover ion-list,
+    ion-popover ion-item {
+        --background: var(--oled-sky-card) !important;
+        background: var(--oled-sky-card) !important;
+        --color: var(--oled-sky-text);
+        color: var(--oled-sky-text);
+        --ion-item-background: var(--oled-sky-card) !important;
+    }
+
+    // Theme the user account drawer (Compte utilisateur) to match the dynamic sky.
+    core-mainmenu-user-menu > ion-content {
+        --background: var(--oled-sky-gradient) !important;
+    }
+
+    core-mainmenu-user-menu > ion-content ion-list {
+        background: transparent !important;
+        --ion-item-background: transparent !important;
+    }
+
+    core-mainmenu-user-menu > ion-content ion-item {
+        --background: var(--oled-sky-glass-card) !important;
+        --border-color: transparent;
+        margin: 6px 12px;
+        border-radius: 14px;
+        border: 1px solid var(--oled-sky-card-border);
+        box-shadow: var(--oled-sky-shadow);
+        backdrop-filter: blur(14px);
+        -webkit-backdrop-filter: blur(14px);
+        overflow: hidden;
+    }
+
+    core-mainmenu-user-menu > ion-footer {
+        background: var(--oled-sky-bottom) !important;
+        border-top: 1px solid var(--oled-sky-card-border);
+
+        ion-item {
+            --background: transparent !important;
+            background: transparent !important;
+        }
     }
 
     ion-tab-bar.mainmenu-tabs.dock-style-solid {

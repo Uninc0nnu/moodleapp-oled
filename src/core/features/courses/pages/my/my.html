@@ -18,13 +18,10 @@
         <ion-refresher-content pullingText="{{ 'core.pulltorefresh' | translate }}" />
     </ion-refresher>
     <core-loading [hideUntil]="loaded">
-        <ion-item class="ion-text-wrap divider">
-            <ion-label>
-                <h2 class="big" id="core-courses-my-title">{{ 'core.courses.mycourses' | translate }}</h2>
-            </ion-label>
-            <div slot="end" class="flex-row">
-                <!-- Download all courses. -->
-                @if (downloadCoursesEnabled && myOverviewBlock && myOverviewBlock.filteredCourses.length > 0) {
+        @if (downloadCoursesEnabled && myOverviewBlock && myOverviewBlock.filteredCourses.length > 0) {
+            <ion-item class="ion-text-wrap divider">
+                <div slot="end" class="flex-row">
+                    <!-- Download all courses. -->
                     <div class="core-button-spinner">
                         @if (!myOverviewBlock.prefetchCoursesData.loading) {
                             <ion-button fill="clear" size="default" (click)="myOverviewBlock.prefetchCourses()"
@@ -44,12 +41,12 @@
                             <ion-spinner [attr.aria-label]="'core.loading' | translate" />
                         }
                     </div>
-                }
-            </div>
-        </ion-item>
+                </div>
+            </ion-item>
+        }
 
         @if (loadedBlock?.visible) {
-            <core-block [block]="loadedBlock" contextLevel="user" [instanceId]="userId" labelledBy="core-courses-my-title" />
+            <core-block [block]="loadedBlock" contextLevel="user" [instanceId]="userId" />
         }
 
         @if (hasSideBlocks) {
