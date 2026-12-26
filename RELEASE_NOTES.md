@@ -1,4 +1,6 @@
-### Correctifs visuels de cette mise à jour (`v5.3.0`)
+### Nouveauté de cette mise à jour (`v5.3.0`)
 
-- **Menu « Compte utilisateur » harmonisé sur tous les thèmes** : correction du sélecteur `core-main-menu-user-menu` avec cartes arrondies `14 px` en mode OLED / sombre / clair et dégradé verre nuageux en mode *Ciel dynamique*.
-- **Coins continus sur « Filtrer mes cours » en mode Nuit OLED** : bordure unique sur `.searchbar-input-container` supprimant les coins rognés / trous aux angles.
+- **Vrai mode hors ligne en lecture seule** :
+  - Consultation instantanée depuis le cache local RAM/SQLite (*Mes cours*, sections, messages, notifications, emploi du temps) même sans réseau ou si le serveur active `offlineDisabled`.
+  - Préchargement automatique des blocs d'accueil et des listes de cours en ligne (différé à la reconnexion si démarré hors ligne) et suppression des popups d'erreur réseau sur l'accueil.
+  - Pastille flottante floutée **« Mode hors ligne · Données en cache »** / **« De retour en ligne »** au-dessus du dock.

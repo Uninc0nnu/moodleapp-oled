@@ -507,7 +507,26 @@ export class CoreSettingsHelperProvider {
 
         const run = async (): Promise<void> => {
             try {
+                const { CoreNetwork } = await import('@services/network');
+                if (!CoreNetwork.isOnline()) {
+                    window.addEventListener('online', () => {
+                        run().catch(() => {});
+                    }, { once: true });
+
+                    return;
+                }
+
                 const { CoreCourses } = await import('@features/courses/services/courses');
+                const { CoreCoursesDashboard } = await import('@features/courses/services/dashboard');
+                const { CoreCoursesHelper } = await import('@features/courses/services/courses-helper');
+                const { CoreCoursesMyPageName } = await import('@features/courses/constants');
+
+                await Promise.all([
+                    CoreCoursesDashboard.getDashboardBlocks(undefined, undefined, CoreCoursesMyPageName.COURSES).catch(() => undefined),
+                    CoreCoursesHelper.getUserCoursesWithOptions('fullname').catch(() => []),
+                    CoreCoursesHelper.getUserCoursesWithOptions('lastaccess').catch(() => []),
+                ]);
+
                 const courses = await CoreCourses.getUserCourses(false).catch(() => []);
                 if (Array.isArray(courses) && courses.length > 0) {
                     // Warm up course cover images in WebView cache.

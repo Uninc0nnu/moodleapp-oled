@@ -435,7 +435,10 @@ export class CoreAuthenticatedSite extends CoreUnauthenticatedSite {
 
         data = data || {};
 
-        if (!CoreNetwork.isOnline() && this.offlineDisabled) {
+        const isReadCall = preSets.saveToCache !== false || preSets.getFromCache === true;
+        const isOffline = !CoreNetwork.isOnline();
+
+        if (isOffline && this.offlineDisabled && !isReadCall) {
             throw new CoreError(Translate.instant('core.errorofflinedisabled'));
         }
 
@@ -468,11 +471,23 @@ export class CoreAuthenticatedSite extends CoreUnauthenticatedSite {
             wsPreSets.cleanUnicode = false;
         }
 
-        if (this.offlineDisabled) {
-            // Offline is disabled, don't use cache.
+        if (this.offlineDisabled && !isReadCall) {
+            // Offline is disabled for mutations; keep read-only cache enabled for offline browsing.
             preSets.getFromCache = false;
             preSets.saveToCache = false;
             preSets.emergencyCache = false;
+        }
+
+        if (isOffline && isReadCall && preSets.emergencyCache !== false) {
+            // Offline read fast-path: serve immediately from RAM/SQLite cache (even if expired).
+            preSets = {
+                ...preSets,
+                getFromCache: true,
+                omitExpires: true,
+                emergencyCache: true,
+                forceOffline: true,
+                updateInBackground: false,
+            };
         }
 
         // Enable text filtering by default.
@@ -1147,7 +1162,17 @@ export class CoreAuthenticatedSite extends CoreUnauthenticatedSite {
                 }
             }
         } else {
-            entry = await this.getCacheEntryById(id);
+            try {
+                entry = await this.getCacheEntryById(id);
+            } catch (err) {
+                if ((emergency || !CoreNetwork.isOnline()) && preSets.cacheKey) {
+                    const fallbackEntries = await this.getCacheEntriesByKey(preSets.cacheKey);
+                    entry = fallbackEntries.find((e) => e.id === id) ?? fallbackEntries[0];
+                }
+                if (!entry) {
+                    throw err;
+                }
+            }
         }
 
         if (entry === undefined) {
@@ -1376,13 +1401,6 @@ export class CoreAuthenticatedSite extends CoreUnauthenticatedSite {
             cacheKey: this.getPublicConfigCacheKey(),
             ...CoreSites.getReadingStrategyPreSets(options.readingStrategy),
         };
-
-        if (this.offlineDisabled) {
-            // Offline is disabled, don't use cache.
-            cachePreSets.getFromCache = false;
-            cachePreSets.saveToCache = false;
-            cachePreSets.emergencyCache = false;
-        }
 
         // Check for an ongoing identical request.
         const ongoingRequest = this.getOngoingRequest<CoreSitePublicConfigResponse>(cacheId, cachePreSets);

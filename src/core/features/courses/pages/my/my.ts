@@ -22,6 +22,7 @@ import { CoreBlockDelegate } from '@features/block/services/block-delegate';
 import { CoreCourseBlock } from '@features/course/services/course';
 import { CoreCoursesDashboard } from '@features/courses/services/dashboard';
 import { CoreSites } from '@services/sites';
+import { CoreNetwork } from '@services/network';
 import { CorePromiseUtils } from '@static/promise-utils';
 import { CoreEventObserver, CoreEvents } from '@static/events';
 import { Subscription } from 'rxjs';
@@ -168,9 +169,11 @@ export default class CoreCoursesMyPage implements OnInit, OnDestroy, AsyncDirect
                     this.loadFallbackBlock();
                 }
             } catch (error) {
-                CoreAlerts.showError(error);
+                if (CoreNetwork.isOnline()) {
+                    CoreAlerts.showError(error);
+                }
 
-                // Cannot get the blocks, just show the block if needed.
+                // Cannot get the blocks, just show the overview block from local cache.
                 this.loadFallbackBlock();
             }
         } else if (!available) {
