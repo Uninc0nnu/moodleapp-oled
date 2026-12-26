@@ -1605,20 +1605,20 @@ export class CoreSettingsHelperProvider {
         const dayHalf = Math.min(2.2, daySpan * 0.28);
 
         const stops: { offset: number; phase: string; top: string; bg: string; bottom: string; card: string; border: string }[] = [
-            { offset: 0, phase: 'Nuit OLED', top: '#000000', bg: '#000000', bottom: '#000000', card: '#000000', border: '#1c1c1e' },
-            { offset: dawnPre * 0.35, phase: 'Pré-aube', top: '#070e21', bg: '#0b1630', bottom: '#122142', card: '#121e3b', border: '#20335e' },
-            { offset: dawnPre * 0.65, phase: 'Aube', top: '#261638', bg: '#3b2048', bottom: '#592a4a', card: '#3f244d', border: '#663d6e' },
-            { offset: dawnPre * 0.88, phase: 'Lever du soleil', top: '#6d2f45', bg: '#853c4c', bottom: '#9c4a52', card: '#753449', border: '#a85c68' },
-            { offset: dawnPre + dayHalf * 0.08, phase: 'Aube dorée', top: '#f2cab3', bg: '#f8dcc6', bottom: '#fdecd9', card: '#fff4ea', border: '#e3bda2' },
-            { offset: dawnPre + dayHalf * 0.48, phase: 'Matin', top: '#d6e8f8', bg: '#e4f0fa', bottom: '#f3f3ec', card: '#f5f9fd', border: '#b8d3eb' },
-            { offset: dawnPre + dayHalf, phase: 'Bleu ciel', top: '#aed7ff', bg: '#cae6ff', bottom: '#e2f2ff', card: '#ebf6ff', border: '#96c5ee' },
-            { offset: dawnPre + daySpan - dayHalf, phase: 'Bleu ciel', top: '#b8dcff', bg: '#d1e9ff', bottom: '#e7f3ff', card: '#eef7ff', border: '#9ec9ee' },
-            { offset: dawnPre + daySpan - dayHalf * 0.45, phase: 'Heure dorée', top: '#edd2b4', bg: '#f6e0c5', bottom: '#fceee0', card: '#fff6ec', border: '#dfb993' },
-            { offset: dawnPre + daySpan - dayHalf * 0.08, phase: 'Coucher du soleil', top: '#d89680', bg: '#e7ac94', bottom: '#f2c6ae', card: '#f7d8c6', border: '#c9836a' },
-            { offset: dawnPre + daySpan + duskPost * 0.14, phase: 'Crépuscule', top: '#2f1840', bg: '#452452', bottom: '#5e2f56', card: '#4d295c', border: '#784785' },
-            { offset: dawnPre + daySpan + duskPost * 0.45, phase: 'Heure bleue', top: '#0c1733', bg: '#132347', bottom: '#1d315c', card: '#182a54', border: '#2c437a' },
-            { offset: dawnPre + daySpan + duskPost * 0.78, phase: 'Bleu nuit', top: '#040814', bg: '#070e22', bottom: '#0c1633', card: '#0c1630', border: '#192952' },
-            { offset: dawnPre + daySpan + duskPost, phase: 'Nuit OLED', top: '#000000', bg: '#000000', bottom: '#000000', card: '#000000', border: '#1c1c1e' },
+            { offset: 0, phase: 'Nuit OLED', top: '#000000', bg: '#000000', bottom: '#000000', card: '#0a0a0d', border: '#1c1c1e' },
+            { offset: dawnPre * 0.35, phase: 'Pré-aube', top: '#09142b', bg: '#0f1f40', bottom: '#182b52', card: '#132447', border: '#243a69' },
+            { offset: dawnPre * 0.65, phase: 'Aube', top: '#2e1a42', bg: '#4e2752', bottom: '#7a3e5e', card: '#3f2247', border: '#693c6e' },
+            { offset: dawnPre * 0.88, phase: 'Lever du soleil', top: '#6e324b', bg: '#8c4257', bottom: '#ad5864', card: '#75364e', border: '#ab6070' },
+            { offset: dawnPre + dayHalf * 0.08, phase: 'Aube dorée', top: '#e8b8b8', bg: '#f8d7be', bottom: '#fdf0df', card: '#fff5ec', border: '#ebd2be' },
+            { offset: dawnPre + dayHalf * 0.48, phase: 'Matin', top: '#a9d2f7', bg: '#cfe6fb', bottom: '#eef4fa', card: '#f5fafe', border: '#d6e7f7' },
+            { offset: dawnPre + dayHalf, phase: 'Plein jour', top: '#7ebcf7', bg: '#bfe0ff', bottom: '#e4f2ff', card: '#f2f8ff', border: '#d4e8fb' },
+            { offset: dawnPre + daySpan - dayHalf, phase: 'Plein jour', top: '#8ac2f7', bg: '#c5e3ff', bottom: '#e8f4ff', card: '#f4f9ff', border: '#d8eafb' },
+            { offset: dawnPre + daySpan - dayHalf * 0.45, phase: 'Heure dorée', top: '#e6b89c', bg: '#f4d0ae', bottom: '#fcebdd', card: '#fff6ee', border: '#ebd2be' },
+            { offset: dawnPre + daySpan - dayHalf * 0.08, phase: 'Coucher du soleil', top: '#8f4763', bg: '#c87d76', bottom: '#eab59c', card: '#f3d5c5', border: '#d9a491' },
+            { offset: dawnPre + daySpan + duskPost * 0.14, phase: 'Crépuscule', top: '#231438', bg: '#44204c', bottom: '#6b2f54', card: '#3a1d45', border: '#663a70' },
+            { offset: dawnPre + daySpan + duskPost * 0.45, phase: 'Heure bleue', top: '#0a1530', bg: '#112044', bottom: '#1c3160', card: '#16274f', border: '#294073' },
+            { offset: dawnPre + daySpan + duskPost * 0.78, phase: 'Bleu nuit', top: '#040814', bg: '#070e22', bottom: '#0c1633', card: '#0b142c', border: '#192952' },
+            { offset: dawnPre + daySpan + duskPost, phase: 'Nuit OLED', top: '#000000', bg: '#000000', bottom: '#000000', card: '#0a0a0d', border: '#1c1c1e' },
         ];
 
         const origin = s - dawnPre;
@@ -1675,7 +1675,8 @@ export class CoreSettingsHelperProvider {
             return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4);
         };
         const lum = 0.2126 * srgb(bgRgb[0]) + 0.7152 * srgb(bgRgb[1]) + 0.0722 * srgb(bgRgb[2]);
-        const isDark = lum < 0.21;
+        const isDark = lum < 0.26;
+        const isOled = lum < 0.008;
 
         return {
             minutes: m,
@@ -1689,9 +1690,13 @@ export class CoreSettingsHelperProvider {
             bottomRgb: toRgbStr(bottomRgb),
             card: toHex(cardRgb),
             border: toHex(borderRgb),
-            text: isDark ? '#ffffff' : '#0a192f',
-            textRgb: isDark ? '255, 255, 255' : '10, 25, 47',
-            subdued: isDark ? 'rgba(255, 255, 255, 0.72)' : 'rgba(10, 25, 47, 0.68)',
+            text: isDark ? '#ffffff' : '#0b1b33',
+            textRgb: isDark ? '255, 255, 255' : '11, 27, 51',
+            subdued: isDark ? 'rgba(255, 255, 255, 0.68)' : 'rgba(11, 27, 51, 0.64)',
+            glassCard: isOled ? '#0a0a0d' : (isDark ? 'rgba(255, 255, 255, 0.09)' : 'rgba(255, 255, 255, 0.72)'),
+            cardBorder: isOled ? 'rgba(255, 255, 255, 0.12)' : (isDark ? 'rgba(255, 255, 255, 0.16)' : 'rgba(255, 255, 255, 0.78)'),
+            pill: isOled ? '#121216' : (isDark ? 'rgba(255, 255, 255, 0.11)' : 'rgba(255, 255, 255, 0.58)'),
+            shadow: isDark ? '0 4px 16px rgba(0, 0, 0, 0.28)' : '0 6px 20px rgba(15, 45, 90, 0.07)',
         };
     }
 
@@ -1721,6 +1726,10 @@ export class CoreSettingsHelperProvider {
             st.setProperty('--oled-sky-text', snap.text);
             st.setProperty('--oled-sky-text-rgb', snap.textRgb);
             st.setProperty('--oled-sky-subdued', snap.subdued);
+            st.setProperty('--oled-sky-glass-card', snap.glassCard);
+            st.setProperty('--oled-sky-card-border', snap.cardBorder);
+            st.setProperty('--oled-sky-pill', snap.pill);
+            st.setProperty('--oled-sky-shadow', snap.shadow);
             st.setProperty('--oled-sky-gradient', `linear-gradient(180deg, ${snap.top} 0%, ${snap.bg} 52%, ${snap.bottom} 100%)`);
         }
 
@@ -1759,6 +1768,10 @@ export class CoreSettingsHelperProvider {
             '--oled-sky-text',
             '--oled-sky-text-rgb',
             '--oled-sky-subdued',
+            '--oled-sky-glass-card',
+            '--oled-sky-card-border',
+            '--oled-sky-pill',
+            '--oled-sky-shadow',
             '--oled-sky-gradient',
         ].forEach((prop) => st.removeProperty(prop));
     }
@@ -2601,6 +2614,10 @@ export type CoreOledSkySnapshot = {
     text: string;
     textRgb: string;
     subdued: string;
+    glassCard: string;
+    cardBorder: string;
+    pill: string;
+    shadow: string;
 };
 
 export type CoreOledThemePreset = {

@@ -472,22 +472,26 @@ html:not(.dark) ion-action-sheet .action-sheet-group {
     --ion-background-color-step-0: var(--oled-sky-bg);
     --ion-background-color-step-50: var(--oled-sky-card);
     --ion-background-color-step-100: var(--oled-sky-card);
-    --ion-item-background: var(--oled-sky-card);
-    --ion-card-background: var(--oled-sky-card);
+    --ion-item-background: transparent;
+    --ion-card-background: var(--oled-sky-glass-card);
     --contrast-background: var(--oled-sky-card);
     --core-header-toolbar-background: var(--oled-sky-top);
     --core-tabs-background: var(--oled-sky-top);
     --core-bottom-tabs-background: var(--oled-sky-bg);
-    --core-input-background: var(--oled-sky-card);
-    --ion-searchbar-background: var(--oled-sky-card);
-    --core-search-box-background: var(--oled-sky-card);
-    --core-table-header-background: var(--oled-sky-card);
-    --core-table-even-cell-background: var(--oled-sky-bg);
+    --core-input-background: var(--oled-sky-pill);
+    --ion-searchbar-background: var(--oled-sky-pill);
+    --core-search-box-background: var(--oled-sky-pill);
+    --core-combobox-background: var(--oled-sky-pill);
+    --core-combobox-border-color: var(--oled-sky-card-border);
+    --core-input-stroke: var(--oled-sky-card-border);
+    --core-table-header-background: var(--oled-sky-glass-card);
+    --core-table-even-cell-background: transparent;
+    --item-divider-background: transparent;
     --stroke: var(--oled-sky-border);
-    --ion-border-color: var(--oled-sky-border);
+    --ion-border-color: var(--oled-sky-card-border);
     --ion-item-border-color: var(--oled-sky-border);
-    --ion-card-border-color: var(--oled-sky-border);
-    --core-header-toolbar-border-color: var(--oled-sky-border);
+    --ion-card-border-color: var(--oled-sky-card-border);
+    --core-header-toolbar-border-color: transparent;
     --text-color: var(--oled-sky-text);
     --ion-text-color: var(--oled-sky-text);
     --ion-text-color-rgb: var(--oled-sky-text-rgb);
@@ -497,6 +501,14 @@ html:not(.dark) ion-action-sheet .action-sheet-group {
     --ion-card-color: var(--oled-sky-text);
     --ion-toolbar-background: var(--oled-sky-top);
     --ion-toolbar-color: var(--oled-sky-text);
+
+    .ion-page > ion-header ion-toolbar {
+        --background: rgba(var(--oled-sky-top-rgb), 0.72);
+        --border-width: 0;
+        border-bottom: none;
+        backdrop-filter: blur(18px);
+        -webkit-backdrop-filter: blur(18px);
+    }
 
     .ion-page > ion-content {
         --background: var(--oled-sky-gradient);
@@ -508,9 +520,85 @@ html:not(.dark) ion-action-sheet .action-sheet-group {
         }
     }
 
+    ion-item-divider {
+        --background: transparent !important;
+        background: transparent !important;
+        border: none !important;
+    }
+
+    // Remove opaque wrapper card around Mes cours so the sky flows seamlessly behind course cards.
+    core-block ion-card.addon-block-myoverview {
+        --background: transparent !important;
+        background: transparent !important;
+        border: none !important;
+        box-shadow: none !important;
+        margin-top: 0 !important;
+    }
+
+    // Frosted cloud cards on Courses, Timetable & Settings presets.
+    ion-card.core-course-list-item,
+    ion-card.core-course-list-card,
+    .oled-tt-slot,
+    .oled-solar-card,
+    .oled-preset-btn {
+        --background: var(--oled-sky-glass-card) !important;
+        background: var(--oled-sky-glass-card) !important;
+        border: 1px solid var(--oled-sky-card-border) !important;
+        box-shadow: var(--oled-sky-shadow) !important;
+        backdrop-filter: blur(14px);
+        -webkit-backdrop-filter: blur(14px);
+    }
+
+    // Remove opaque accordion background on Messages and render floating frosted cards.
+    ion-accordion-group,
+    ion-accordion {
+        background: transparent !important;
+        --background: transparent !important;
+    }
+
+    ion-accordion > ion-item[slot="header"],
+    page-addon-messages-group-conversations ion-item.addon-message-discussion,
+    page-addon-messages-group-conversations ion-item[button]:not([slot="header"]) {
+        --background: var(--oled-sky-glass-card);
+        --border-color: transparent;
+        margin: 6px 12px;
+        border-radius: 14px;
+        border: 1px solid var(--oled-sky-card-border);
+        box-shadow: var(--oled-sky-shadow);
+        backdrop-filter: blur(14px);
+        -webkit-backdrop-filter: blur(14px);
+        overflow: hidden;
+    }
+
+    // Floating frosted cards on Notifications.
+    ion-item.addon-notification-item {
+        --background: var(--oled-sky-glass-card) !important;
+        --border-color: transparent;
+        margin: 8px 14px;
+        border-radius: 16px;
+        border: 1px solid var(--oled-sky-card-border);
+        box-shadow: var(--oled-sky-shadow);
+        backdrop-filter: blur(14px);
+        -webkit-backdrop-filter: blur(14px);
+        overflow: hidden;
+    }
+
+    // Translucent search bar pill.
+    core-search-box .searchbar-input-container,
+    ion-searchbar .searchbar-input-container {
+        background: var(--oled-sky-pill) !important;
+        border: 1px solid var(--oled-sky-card-border) !important;
+        border-radius: 14px !important;
+        backdrop-filter: blur(12px);
+        -webkit-backdrop-filter: blur(12px);
+    }
+
     ion-modal .ion-page > ion-content,
-    ion-popover ion-content {
+    ion-popover ion-content,
+    ion-alert .alert-wrapper,
+    ion-action-sheet .action-sheet-group {
         --background: var(--oled-sky-card);
+        background: var(--oled-sky-card);
         --ion-item-background: var(--oled-sky-card);
     }
 
@@ -521,7 +609,7 @@ html:not(.dark) ion-action-sheet .action-sheet-group {
 }
 
 :root.oled-sky-active.oled-header-autohide .ion-page > ion-header ion-toolbar {
-    --background: rgba(var(--oled-sky-top-rgb), 0.82);
+    --background: rgba(var(--oled-sky-top-rgb), 0.72);
 }
 
 // #6 Card border intensity
