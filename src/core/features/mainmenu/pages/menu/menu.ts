@@ -517,6 +517,7 @@ export default class CoreMainMenuPage implements OnInit, OnDestroy {
     protected touchStartListener?: (ev: TouchEvent) => void;
     protected touchEndListener?: (ev: TouchEvent) => void;
     protected pointerDownListener?: (ev: PointerEvent) => void;
+    protected activeTabSlideAnim?: Animation;
 
     async scrollToTop(): Promise<void> {
         triggerOledHaptic(12);
@@ -725,6 +726,7 @@ export default class CoreMainMenuPage implements OnInit, OnDestroy {
      * @param event.tab Selected tab.
      */
     tabChanged(event: { tab: string }): void {
+        const prevTab = this.selectedTab;
         this.selectedTab = event.tab;
         this.firstSelectedTab = this.firstSelectedTab ?? event.tab;
         this.selectHistory.push(event.tab);
@@ -733,7 +735,54 @@ export default class CoreMainMenuPage implements OnInit, OnDestroy {
         if (!this.isDesktop && CoreOledRuntimePrefs.statusBarTheme === 'tab') {
             CoreApp.setStatusBarColor();
         }
+        this.animateTabSlide(prevTab, event.tab);
         setTimeout(() => this.updateDockIndicator(), 0);
+    }
+
+    protected animateTabSlide(prevTab: string | undefined, nextTab: string): void {
+        if (!prevTab || prevTab === nextTab || CoreOledRuntimePrefs.animationSpeed === 'instant') {
+            return;
+        }
+        const tabBar = this.hostElement.querySelector('ion-tab-bar.mainmenu-tabs');
+        const visibleTabs = tabBar
+            ? Array.from(tabBar.querySelectorAll('ion-tab-button:not([hidden])'))
+                .map((el) => el.getAttribute('data-tab') || el.getAttribute('tab') || '')
+            : [];
+        const prevIdx = visibleTabs.indexOf(prevTab);
+        const nextIdx = visibleTabs.indexOf(nextTab);
+        if (prevIdx === -1 || nextIdx === -1 || prevIdx === nextIdx) {
+            return;
+        }
+        const dir = nextIdx > prevIdx ? 1 : -1;
+        const reducedMotion = typeof window.matchMedia === 'function'
+            && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        const rawDur = Number(document.documentElement.dataset['oledAnimDuration'] || 210);
+        const duration = reducedMotion ? 120 : Math.min(220, Math.max(140, rawDur || 210));
+
+        window.requestAnimationFrame(() => {
+            const outlet = this.hostElement.querySelector('ion-tabs > .tabs-inner > ion-router-outlet')
+                || this.hostElement.querySelector('ion-router-outlet');
+            const activePage = outlet
+                ? (Array.from(outlet.children).find((el) => !el.classList.contains('ion-page-hidden')) as HTMLElement | undefined)
+                : undefined;
+            if (!activePage || typeof activePage.animate !== 'function') {
+                return;
+            }
+            this.activeTabSlideAnim?.cancel();
+            this.activeTabSlideAnim = activePage.animate(
+                reducedMotion
+                    ? [{ opacity: 0.4 }, { opacity: 1 }]
+                    : [
+                        { transform: `translate3d(${dir * 28}px, 0, 0)`, opacity: 0.35 },
+                        { transform: 'translate3d(0, 0, 0)', opacity: 1 },
+                    ],
+                {
+                    duration,
+                    easing: 'cubic-bezier(0.23, 1, 0.32, 1)',
+                    fill: 'none',
+                },
+            );
+        });
     }
 
     protected updateDockIndicator(): void {

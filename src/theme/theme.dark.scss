@@ -355,6 +355,11 @@ ion-button {
 
 ion-searchbar .searchbar-input-container {
     border-radius: var(--oled-btn-radius, 10px) !important;
+    overflow: hidden;
+}
+
+ion-searchbar .searchbar-input {
+    border-radius: var(--oled-btn-radius, 10px) !important;
 }
 
 // Display density presets.
@@ -583,12 +588,32 @@ html:not(.dark) ion-action-sheet .action-sheet-group {
         overflow: hidden;
     }
 
-    // Translucent search bar pill.
+    // Translucent search bar pill (single unified 14px border, no inner/outer mismatch).
     core-search-box .searchbar-input-container,
     ion-searchbar .searchbar-input-container {
         background: var(--oled-sky-pill) !important;
         border: 1px solid var(--oled-sky-card-border) !important;
         border-radius: 14px !important;
+        backdrop-filter: blur(12px);
+        -webkit-backdrop-filter: blur(12px);
+        overflow: hidden;
+    }
+
+    core-search-box .searchbar-input,
+    ion-searchbar .searchbar-input {
+        border: none !important;
+        background: transparent !important;
+        border-radius: 14px !important;
+        box-shadow: none !important;
+    }
+
+    .addon-block-myoverview-filter core-combobox ion-select,
+    .addon-block-myoverview-filter ion-button {
+        --border-radius: 12px;
+        border-radius: 12px !important;
+        --background: var(--oled-sky-pill);
+        background: var(--oled-sky-pill);
+        border: 1px solid var(--oled-sky-card-border);
         backdrop-filter: blur(12px);
         -webkit-backdrop-filter: blur(12px);
     }
